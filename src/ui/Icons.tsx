@@ -1,0 +1,21 @@
+/** Iconos SVG propios, trazo 1.75 px. */
+const P = (d: string) => () => <svg viewBox="0 0 24 24"><path d={d} /></svg>;
+export const IcBuild = P('M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6');
+export const IcTerminal = P('M3 20h18M4 20V9h16v11M4 9l3-4h10l3 4M8 13h2M14 13h2');
+export const IcAirline = P('M2 13l8-2 4-7h2l-2 7 6-1 2-2h1l-1 4 1 4h-1l-2-2-6-1 2 7h-2l-4-7-8-2z');
+export const IcStaff = P('M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6');
+export const IcFinance = P('M4 20V10M10 20V4M16 20v-7M22 20H2');
+export const IcLayers = P('M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17l9 5 9-5');
+export const IcSettings = P('M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-1-3-2 .2-1.3-1.3.2-2-3-1-1 2h-2l-1-2-3 1 .2 2L6.8 7.2 5 7 4 10l2 1v2l-2 1 1 3 2-.2 1.2 1.3-.2 2 3 1 1-2h2l1 2 3-1-.2-2 1.3-1.2 2 .2 1-3-2-1z');
+export const IcSpec = P('M12 3l2.6 5.6 6 .6-4.5 4 1.3 6L12 16l-5.4 3.2 1.3-6-4.5-4 6-.6z');
+export const IcUndo = P('M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3');
+export const IcRedo = P('M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3');
+export const IcTaxiway = P('M4 20L12 4l8 16M12 8v3M12 14v3');
+export const IcStand = P('M5 4h14v16H5zM12 4v9M8 13h8');
+export const IcDemolish = P('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6');
+export const IcRotate = P('M20 11a8 8 0 10-2.3 5.7M20 4v7h-7');
+export const IcPlane = P('M2 13l8-2 4-7h2l-2 7 6-1 2-2h1l-1 4 1 4h-1l-2-2-6-1 2 7h-2l-4-7-8-2z');
+export const IcCheck = P('M4 12l5 5L20 6');
+export const IcClose = P('M6 6l12 12M18 6L6 18');
+export const IcPause = () => <svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>;
+export const IcWind = ({ deg }: { deg: number }) => <svg class="wind" viewBox="0 0 24 24" style={{ transform: `rotate(${deg}deg)` }}><path d="M12 3v16M7 14l5 6 5-6" fill="none" stroke="#5cc8e6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>;

@@ -1,4 +1,9 @@
-import { Vector3 } from 'three';
+import { Mesh, type Object3D, Vector3 } from 'three';
+import { MeshBasicNodeMaterial } from 'three/webgpu';
+import { attribute, uniform } from 'three/tsl';
+import { GeoBuilder } from './procedural/geom';
+import type { BuildCmd } from '../sim/build';
+import { snap } from '../sim/layout';
 import { clamp } from '../core/math';
 import { SCENARIOS, type ScenarioId } from '../sim/data/scenarios';
 import type { Layout } from '../sim/layout';
@@ -28,6 +33,14 @@ export class World3D {
   timeOverride: { minute: number; doy: number } | null = null;
   weatherOverride: Partial<{ cloud: number; rain: number; snow: number; fog: number; storm: number }> | null = null;
   lightning = 0;
+  private added: Object3D[] = [];
+  private layer = 'none';
+  private layerMesh: Mesh;
+  private layerOpacity = uniform(0.42);
+  private layerTimer = 0;
+  private pulses: Array<{ mesh: Mesh; t: number }> = [];
+  private pulseMat: MeshBasicNodeMaterial;
+  private pulseOpacity = uniform(0.8);
 
   constructor(private engine: Engine, private client: GameClient, scenario: ScenarioId) {
     const sc = SCENARIOS[scenario];
@@ -44,6 +57,11 @@ export class World3D {
     if (this.terrain.water) s.add(this.terrain.water);
     s.add(this.surfaces.group, this.buildings.group, this.buildings.roofs, this.buildings.interior, this.buildings.scenery, this.aircraft.root);
     s.add(this.staticLights.sprite, this.dynLights.sprite);
+    const lm = new MeshBasicNodeMaterial(); lm.colorNode = attribute('color', 'vec3'); lm.opacityNode = this.layerOpacity; lm.transparent = true; lm.depthWrite = false; lm.fog = false;
+    this.layerMesh = new Mesh(new GeoBuilder().build(), lm); this.layerMesh.renderOrder = 15; this.layerMesh.visible = false; this.layerMesh.frustumCulled = false; s.add(this.layerMesh);
+    this.pulseMat = new MeshBasicNodeMaterial(); this.pulseMat.colorNode = attribute('color', 'vec3'); this.pulseMat.opacityNode = this.pulseOpacity; this.pulseMat.transparent = true; this.pulseMat.depthWrite = false;
+    this.added = [this.terrain.inner, this.terrain.outer, this.surfaces.group, this.buildings.group, this.buildings.roofs, this.buildings.interior, this.buildings.scenery, this.aircraft.root, this.staticLights.sprite, this.dynLights.sprite, this.layerMesh, this.atmos.sky, this.atmos.sun, this.atmos.hemi];
+    if (this.terrain.water) this.added.push(this.terrain.water);
     if (location.search.includes('nofog')) s.fog = null;
     this.buildings.buildScenery(sc.bounds, sc.town);
     tr('scenery');
@@ -83,7 +101,64 @@ export class World3D {
     this.staticLightDefs = defs;
   }
 
+  /** Libera el mundo (al cambiar de escenario). */
+  dispose(): void {
+    const s = this.engine.scene;
+    for (const o of this.added) s.remove(o);
+    s.traverse(() => undefined);
+    this.terrain.dispose();
+    this.client.layoutSubs.clear();
+  }
+
+  setLayer(l: string): void { this.layer = l; this.layerTimer = 0; this.layerMesh.visible = l !== 'none'; }
+
+  /** Pulso visual al construir (respuesta inmediata). */
+  flashBuild(c: BuildCmd): void {
+    const b = new GeoBuilder();
+    const at = c.t === 'taxiway' ? c.pts[c.pts.length - 1]! : c.t === 'stand' || c.t === 'building' ? [snap(c.x), snap(c.z)] as [number, number] : null;
+    if (!at) return;
+    for (let k = 0; k < 32; k++) { const a0 = k / 32 * Math.PI * 2, a1 = (k + 1) / 32 * Math.PI * 2; b.strip(Math.cos(a0) * 20, Math.sin(a0) * 20, Math.cos(a1) * 20, Math.sin(a1) * 20, 2.2, 0.5, [1, 0.69, 0.13]); }
+    const m = new Mesh(b.build(), this.pulseMat); m.position.set(at[0], 0, at[1]); m.renderOrder = 21;
+    this.engine.scene.add(m); this.pulses.push({ mesh: m, t: 0 });
+  }
+
+  private updateLayer(dt: number): void {
+    if (this.layer === 'none') return;
+    this.layerTimer -= dt; if (this.layerTimer > 0) return; this.layerTimer = 1;
+    const ui = this.client.ui; const L = this.layout; if (!ui || !L) return;
+    const b = new GeoBuilder(); const heat = (v: number): [number, number, number] => [Math.min(1, v * 2), Math.min(1, 2 - v * 2), 0.15];
+    if (this.layer === 'congestion') {
+      for (const f of ui.flights) if (f.wait) b.disc(f.x, f.z, 40, 0.6, 20, heat(0.9));
+      const term = L.buildings.find((x) => x.kind === 'terminal');
+      if (term) b.disc(term.x, term.z, 30 + Math.min(80, ui.terminal.checkinQ), 0.6, 24, heat(Math.min(1, ui.terminal.checkinQ / 80)));
+    } else if (this.layer === 'flow') {
+      for (const tb of L.buildings.filter((x) => x.kind === 'terminal')) b.disc(tb.x, tb.z, 40 + Math.sqrt(ui.terminal.lounge) * 6, 0.6, 24, [0.36, 0.78, 0.9]);
+      for (const st of ui.stands) if (st.busy) b.ribbon([[st.x, st.z], [L.buildings[0]!.x, L.buildings[0]!.z]], 4, 0.6, [0.36, 0.78, 0.9], 6, 4);
+    } else if (this.layer === 'satisfaction') {
+      const v = 1 - (ui.stats.sat || 70) / 100;
+      for (const tb of L.buildings.filter((x) => x.kind === 'terminal')) b.disc(tb.x, tb.z, 90, 0.6, 24, heat(v));
+    } else if (this.layer === 'noise') {
+      const sc = SCENARIOS[this.client.scenario ?? 'valle'];
+      const lvl = Math.min(1, ui.stats.movementsDay / 60);
+      for (const r of L.runways) for (const [k, rad] of [[0.9, 600], [0.6, 1100], [0.3, 1700]] as const) {
+        const cx = (r.ax + r.bx) / 2, cz = (r.az + r.bz) / 2; const len = Math.hypot(r.bx - r.ax, r.bz - r.az);
+        const R = rad * (0.5 + lvl); const segs = 48;
+        for (let i = 0; i < segs; i++) { const a0 = i / segs * Math.PI * 2, a1 = (i + 1) / segs * Math.PI * 2; b.strip(cx + Math.cos(a0) * (len / 2 + R), cz + Math.sin(a0) * R * 0.45, cx + Math.cos(a1) * (len / 2 + R), cz + Math.sin(a1) * R * 0.45, 14, 0.6, heat(k)); }
+      }
+      b.disc(sc.town.x, sc.town.z, 60, 0.7, 20, [1, 1, 1]);
+    } else if (this.layer === 'profit') {
+      const max = Math.max(1, ...ui.stands.map((x) => x.revenue));
+      for (const st of ui.stands) b.disc(st.x, st.z, 12 + 22 * st.revenue / max, 0.6, 20, heat(1 - st.revenue / max));
+    }
+    this.layerMesh.geometry.dispose(); this.layerMesh.geometry = b.build();
+  }
+
   update(now: number, dt: number): void {
+    this.updateLayer(dt);
+    for (const p of this.pulses) { p.t += dt; const k = 1 + p.t * 2.5; p.mesh.scale.set(k, 1, k); }
+    this.pulseOpacity.value = this.pulses.length ? Math.max(0, 0.9 - this.pulses[this.pulses.length - 1]!.t * 1.2) : 0;
+    for (const p of this.pulses.filter((q) => q.t > 0.8)) { this.engine.scene.remove(p.mesh); p.mesh.geometry.dispose(); }
+    this.pulses = this.pulses.filter((q) => q.t <= 0.8);
     const ui = this.client.ui;
     const sc = this.client.scenario ? SCENARIOS[this.client.scenario] : SCENARIOS.valle;
     const t = ui?.t ?? 0;

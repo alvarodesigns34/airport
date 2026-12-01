@@ -10,7 +10,7 @@ export interface UiFlight {
   paxIn: number; paxOut: number; boarded: number; ga: number; emergency: string; x: number; z: number; tankered: boolean;
 }
 
-export interface UiStand { id: number; name: string; size: number; x: number; z: number; heading: number; busy: number; contact: boolean }
+export interface UiStand { id: number; name: string; size: number; x: number; z: number; heading: number; busy: number; contact: boolean; revenue: number }
 
 export interface UiState {
   t: number; day: number; money: number; reputation: number; phase: number; phaseReady: boolean; scenario: ScenarioId; mode: string;

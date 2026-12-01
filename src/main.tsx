@@ -1,50 +1,51 @@
 import { render } from 'preact';
+import './ui/styles.css';
+import { App } from './ui/App';
 import { registerServiceWorker } from './platform/sw';
+import { installErrorCapture, logError } from './platform/diag';
+import { boot } from './game/flow';
 import { Game, REFERENCE_SHOTS } from './game/Game';
+import { session } from './game/session';
+import { ui } from './ui/store';
 import type { ScenarioId } from './sim/data/scenarios';
 import type { Backend } from './render/Engine';
 import type { PresetId } from './render/quality';
 
+installErrorCapture();
 const params = new URLSearchParams(location.search);
+if (params.has('debug')) ui.set({ diag: true });
 
-const trace = params.has('trace') ? (m: string) => console.info(`[boot ${performance.now().toFixed(0)}] ${m}`) : () => undefined;
+const canvas = document.createElement('canvas');
+canvas.id = 'scene';
+canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none';
+document.body.prepend(canvas);
+render(<App />, document.getElementById('app')!);
 
-async function boot(): Promise<void> {
-  trace('start');
-  const canvas = document.createElement('canvas');
-  canvas.id = 'scene';
-  canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none';
-  document.body.prepend(canvas);
-  const preset = (params.get('preset') as PresetId) || 'balanced';
-  const backend = (params.get('backend') as Backend) || 'auto';
-  const game = new Game(canvas, preset);
-  await game.init(backend);
-  trace(`engine ${game.engine.backend}`);
+/** Modo captura (herramienta de autocrítica visual): escena fija sin UI. */
+async function shotMode(): Promise<void> {
+  const game = new Game(canvas, (params.get('preset') as PresetId) || 'balanced');
+  session.game = game;
+  await game.init((params.get('backend') as Backend) || 'auto');
   const scenario = (params.get('scenario') as ScenarioId) || 'valle';
   game.client.onReady = () => {
-    trace('sim ready');
     game.startWorld(scenario);
-    trace('world built');
-    const shot = params.get('shot');
-    if (params.has('auto')) void game.client.command({ t: 'autopilot', on: true });
-    if (shot && REFERENCE_SHOTS[shot]) { game.applyShot(REFERENCE_SHOTS[shot]!); game.client.setSpeed(Number(params.get('speed') ?? '1')); }
-    (window as unknown as { __game: Game }).__game = game;
+    void game.client.command({ t: 'autopilot', on: true });
+    game.applyShot(REFERENCE_SHOTS[params.get('shot')!]!);
+    game.client.setSpeed(Number(params.get('speed') ?? '1'));
     document.getElementById('splash')?.classList.add('hide');
-    const frames = Number(params.get('frames') ?? '0');
-    if (frames > 0) {
-      game.maxFrames = frames;
-      if (params.get('scale')) game.engine.fixedScale = Number(params.get('scale'));
-      game.engine.resize();
-      game.onFramesDone = () => { trace('frames done'); document.body.dataset.ready = '1'; };
-      game.frameHooks.add(() => trace(`frame ${game.frames}`));
-      // Deja que la simulación avance antes de empezar a renderizar.
-      setTimeout(() => { game.client.setSpeed(1); game.start(); }, Number(params.get('delay') ?? '0'));
-    } else { game.start(); document.body.dataset.ready = '1'; }
+    (window as unknown as { __game: Game }).__game = game;
+    game.maxFrames = Number(params.get('frames') ?? '4');
+    if (params.get('scale')) game.engine.fixedScale = Number(params.get('scale'));
+    game.engine.resize();
+    game.onFramesDone = () => { document.body.dataset.ready = '1'; };
+    setTimeout(() => { game.client.setSpeed(1); game.start(); }, Number(params.get('delay') ?? '0'));
   };
-  game.client.onError = (m) => console.error('[sim]', m);
   game.client.newGame(scenario, Number(params.get('seed') ?? '20261201'), 'campaign');
-  render(<div />, document.getElementById('app')!);
 }
 
-void boot();
+const progress = (p: number) => { const el = document.getElementById('splash-progress'); if (el) el.style.transform = `scaleX(${p})`; };
+ui.subscribe((s) => progress(s.loadPct));
+
+if (params.get('shot') && REFERENCE_SHOTS[params.get('shot')!]) void shotMode();
+else boot(canvas, params).then(() => { (window as unknown as { __game: unknown }).__game = session.game; document.body.dataset.ready = '1'; }).catch((err: unknown) => { logError('boot', String((err as Error)?.stack ?? err)); console.error(err); });
 void registerServiceWorker();

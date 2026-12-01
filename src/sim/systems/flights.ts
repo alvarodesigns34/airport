@@ -353,7 +353,9 @@ function onDeparted(ctx: Ctx, f: Flight): void {
   w.stats.movementsDay++; w.stats.movementsTotal++;
   const c = w.contracts.find((k) => k.id === f.contract);
   if (c) c.delivered++;
-  ctx.earn('pax', w.fees.pax * f.boarded * feeMult(ctx, f));
+  const paxRev = w.fees.pax * f.boarded * feeMult(ctx, f);
+  ctx.earn('pax', paxRev);
+  if (f.stand >= 0) w.flags[`rev${f.stand}`] = (w.flags[`rev${f.stand}`] ?? 0) * 0.9 + paxRev + f.spend + w.fees.landing * AIRCRAFT[f.fam].mtow;
   const al = w.airlines.find((a) => a.id === f.airline);
   if (al) al.sat = clamp(al.sat - f.ga * 1.5 - (f.tankered ? 1.5 : 0) + 0.3, 0, 100);
   w.stats.paxDay += f.boarded; w.stats.paxTotal += f.boarded;

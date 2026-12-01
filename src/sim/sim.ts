@@ -328,7 +328,7 @@ export class Sim {
       weather: { windFrom: w.weather.windFrom, windKt: w.weather.windKt, gustKt: w.weather.gustKt, vis: w.weather.vis, rain: w.weather.rain, snow: w.weather.snow, storm: w.weather.storm, sand: w.weather.sand, temp: w.weather.temp, cloud: w.weather.cloud, snowCover: w.weather.snowCover, front: w.weather.front?.kind ?? 'clear', forecast: w.weather.forecast.slice(0, 6) },
       runway: { name: r.name[dir], dir, lockCs: lockF?.cs ?? '', closedUntil: w.runwayClosedUntil, len: Math.round(runwayLength(r)) },
       flights,
-      stands: w.layout.stands.map((s) => ({ id: s.id, name: s.name, size: s.size, x: s.x, z: s.z, heading: s.heading, busy: busy(s.id), contact: s.contact })),
+      stands: w.layout.stands.map((s) => ({ id: s.id, name: s.name, size: s.size, x: s.x, z: s.z, heading: s.heading, busy: busy(s.id), contact: s.contact, revenue: Math.round(w.flags[`rev${s.id}`] ?? 0) })),
       contracts: w.contracts.map((k) => ({ ...k })),
       objectives: w.objectives,
       notices,
