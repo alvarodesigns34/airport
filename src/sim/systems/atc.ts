@@ -54,7 +54,8 @@ export function pickExit(ctx: Ctx, f: Flight, geo: ReturnType<typeof runwayGeo>)
     if (!ctx.res.isFree(ex.hold, f.id)) continue;
     const n = ctx.g.nodes[ex.rwy]!;
     const d = alongRunway(geo, n.x, n.z);
-    const score = d >= stop ? d - stop : (stop - d) * 2.5 + 200;
+    // Seguir rodando hasta una salida por delante es casi siempre más rápido que un giro de 180º en pista.
+    const score = d >= stop ? (d - stop) * 0.6 : (stop - d) * 3 + 900;
     if (score < bestScore) { bestScore = score; best = ex.hold; }
   }
   return best;

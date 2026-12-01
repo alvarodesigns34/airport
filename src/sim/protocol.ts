@@ -14,7 +14,7 @@ export type Command =
   | { t: 'priority'; id: number }
   | { t: 'build'; cmd: BuildCmd }
   | { t: 'undo' } | { t: 'redo' }
-  | { t: 'acceptContract'; id: number } | { t: 'declineContract'; id: number }
+  | { t: 'acceptContract'; id: number } | { t: 'declineContract'; id: number } | { t: 'cancelContract'; id: number }
   | { t: 'hire'; role: StaffRole; skill: number } | { t: 'fire'; id: number }
   | { t: 'policy'; policy: Partial<Policy> }
   | { t: 'fees'; fees: Partial<Fees> }

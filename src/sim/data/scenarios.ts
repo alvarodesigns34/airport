@@ -62,7 +62,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
     climate: { tempJan: 9, tempJul: 27, windFrom: 3.6, windKt: 11, windVar: 0.45, fog: 0.15, rain: 0.22, snow: 0.02, storm: 0.1, sand: 0, latitude: 39 },
     demand: 2.2, season: [0.9, 0.9, 1, 1.05, 1.1, 1.15, 1.2, 1.1, 1.1, 1.05, 0.95, 1.1], noiseSensitivity: 1.0,
     town: { x: 300, z: 1300, name: 'Metrópolis' }, rival: { name: 'Aeropuerto Internacional del Delta', strength: 1.3 }, startMonth: 2,
-    goal: { phase: 5, paxPerDay: 30000, reputation: 80 }, perk: 'none',
+    goal: { phase: 5, paxPerDay: 15000, reputation: 78 }, perk: 'none',
   },
 };
 export const SCENARIO_ORDER: ScenarioId[] = ['valle', 'isla', 'dunas', 'fiordo', 'bahia'];

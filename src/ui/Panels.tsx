@@ -99,6 +99,7 @@ function AirlinesPanel({ s }: { s: UiState }) {
     const al = AIRLINE_BY_ID[c.airline]!;
     return <div class="card" style={{ borderLeft: `4px solid ${al.livery.tail}` }}>
       <div class="row"><div class="grow"><div class="t1">{al.name}</div><div class="t2">{t(`fam.${c.fam}` as Key)} · {t('c.perDay', { n: c.perDay })} · {t('c.fee', { p: Math.round(c.feeMult * 100) })} · {c.days < 0 ? t('c.indef') : t('c.days', { d: c.days })}</div><div class="t2">{t(c.reason as Key)} · {t('c.minStand', { s: ['S', 'M', 'L', 'XL'][c.minStand - 1]! })} · {AIRCRAFT[c.fam].seats} pax</div></div></div>
+      {c.accepted && c.airline !== 'aeroclub' && <div class="actions"><button class="btn small danger" onClick={() => void cmd({ t: 'cancelContract', id: c.id })}>{t('c.cancel')}</button></div>}
       {!c.accepted && <div class="actions"><button class="btn small primary" onClick={() => void cmd({ t: 'acceptContract', id: c.id })}>{t('c.accept')}</button><button class="btn small" onClick={() => void cmd({ t: 'declineContract', id: c.id })}>{t('c.decline')}</button><span class="t2" style={{ alignSelf: 'center' }}>{t('c.expires', { d: Math.max(0, c.offerExpires - s.day) })}</span></div>}
     </div>;
   };

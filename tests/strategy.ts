@@ -24,12 +24,14 @@ export class StrategyBot {
       const capLeft = (w.flags.capacity ?? 20) - (accepted * 2);
       if (accepted + c.perDay <= w.layout.stands.length * 3.2 && c.perDay * 2 <= capLeft) { s.command({ t: 'acceptContract', id: c.id }); }
     }
+    // Rescindir contratos de avioneta cuando faltan slots (los ocupan aviones de 4 plazas)
+    if (w.phase >= 3 && (w.flags.capUsed ?? 0) >= (w.flags.capacity ?? 99) * 0.9) { const ga = w.contracts.find((c) => c.accepted && c.fam === 'piston' && c.airline !== 'aeroclub'); if (ga) s.command({ t: 'cancelContract', id: ga.id }); }
     // Fase
     if (s.ui().phaseReady) { const r = s.command({ t: 'advancePhase' }); if (r.ok) this.log.push(`día ${w.stats.day}: fase ${w.phase}`); }
     // Especialización
     if (w.phase >= 3 && !w.spec.primary) s.command({ t: 'spec', spec: 'hub', slot: 'primary' });
     // Infraestructura por fases
-    const wish: InfraId[] = ['runway_lights', 'ils_cat1', 'runway_ext_1', 'apron_lights', 'runway_ext_2', 'jet_bridges', 'runway_ext_3', 'runway_reinforce', 'ils_cat3', 'second_runway'];
+    const wish: InfraId[] = ['runway_lights', 'ils_cat1', 'runway_ext_1', 'apron_lights', 'runway_ext_2', 'runway_ext_3', 'jet_bridges', 'runway_reinforce', 'second_runway', 'ils_cat3'];
     for (const id of wish) if (!w.infra[id] && INFRA[id].phase <= w.phase && this.money() > INFRA[id].cost * 1.3) { const r = s.command({ t: 'build', cmd: { t: 'infra', id } }); if (r.ok) this.log.push(`día ${w.stats.day}: ${id}`); break; }
     // Edificios útiles
     const want: Array<[Parameters<Sim['command']>[0] & { t: 'build' }, number]> = [];

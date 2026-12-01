@@ -244,6 +244,13 @@ export class Sim {
       }
       case 'acceptContract': return acceptContract(c, cmd.id) ? { ok: true } : { ok: false, reason: 'notFound' };
       case 'declineContract': declineContract(c, cmd.id); return { ok: true };
+      case 'cancelContract': {
+        const k = w.contracts.find((x) => x.id === cmd.id && x.accepted); if (!k) return { ok: false, reason: 'notFound' };
+        w.contracts = w.contracts.filter((x) => x !== k);
+        w.flights = w.flights.filter((f) => !(f.contract === k.id && f.state === 'scheduled'));
+        const al = w.airlines.find((a) => a.id === k.airline); if (al) al.sat = Math.max(0, al.sat - 20);
+        return { ok: true };
+      }
       case 'hire': {
         const minPhase: Record<StaffRole, number> = { ramp: 2, tower: 2, ground: 2, commercial: 3 };
         if (w.phase < minPhase[cmd.role]) return { ok: false, reason: 'locked' };

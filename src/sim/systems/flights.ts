@@ -71,7 +71,7 @@ function taxiTarget(f: Flight, base: number, runway = false): number {
   const p = f.path!; const a = { ...tmp }, b = { ...tmp };
   samplePath(p, f.s, a, f.seg); samplePath(p, f.s + (runway ? 60 : 30), b, f.seg);
   const turn = Math.abs(angDiff(a.heading, b.heading));
-  return base * (runway ? 1.7 : 1) * clamp(1 - turn * 0.55, runway ? 0.22 : 0.38, 1);
+  return base * (runway ? 1.7 : 1) * clamp(1 - turn * 0.5, runway ? 0.3 : 0.38, 1);
 }
 
 function setPath(f: Flight, p: PathData, reverse = false): void { f.path = p; f.s = 0; f.seg = 0; f.reverse = reverse; }
@@ -229,7 +229,9 @@ function updateGround(ctx: Ctx, f: Flight): void {
       const rwyNode = hold.edges.map((e) => ctx.g.nodes[e.to]!).find((n) => n.kind === 'rwy')!;
       const dR = alongRunway(geo, rwyNode.x, rwyNode.z), dP = alongRunway(geo, f.x, f.z);
       const nearEnd = dP > geo.len - 60;
-      if (f.spd <= type.taxiSpeed + 0.01 || nearEnd || (dR > dP && dR - dP < 40 && f.spd < type.taxiSpeed * 1.8)) {
+      // Si la salida está lejos por delante, se abandona la frenada a velocidad de rodaje rápido.
+      const expedite = dR - dP > 180 ? type.taxiSpeed * 2.2 : type.taxiSpeed;
+      if (f.spd <= expedite + 0.01 || nearEnd || (dR > dP && dR - dP < 40 && f.spd < type.taxiSpeed * 1.8)) {
         f.lights = (f.lights & ~L_LANDING & ~L_STROBE) | L_TAXI;
         f.flaps = 0.4; f.rev = 0;
         buildRollout(ctx, f);
@@ -238,7 +240,7 @@ function updateGround(ctx: Ctx, f: Flight): void {
       break;
     }
     case 'rollout': {
-      const done = follow(f, taxiTarget(f, type.taxiSpeed, true), 1.2, 2);
+      const done = follow(f, taxiTarget(f, type.taxiSpeed * 1.3, true), 1.5, 2.5);
       f.rpm = 0.25;
       if (done) {
         if (ctx.w.runwayLock[f.runway] === f.id) ctx.w.runwayLock[f.runway] = 0;
@@ -249,6 +251,14 @@ function updateGround(ctx: Ctx, f: Flight): void {
     }
     case 'vacated': {
       f.rpm = 0.2;
+      // Sin puesto durante demasiado tiempo: remolque a parking remoto (pasajeros en autobús, salida cancelada).
+      if (f.stand < 0 && ctx.w.t - f.st > 90) {
+        releaseOwned(ctx, f); f.state = 'cancelled'; f.st = ctx.w.t;
+        ctx.w.stats.paxDay += f.paxIn; ctx.earn('pax', ctx.w.fees.pax * f.paxIn * 0.3);
+        const al = ctx.w.airlines.find((a) => a.id === f.airline); if (al) al.sat = clamp(al.sat - 4, 0, 100);
+        ctx.notice('n.remote', { cs: f.cs }, 'bad', [f.x, f.z]);
+        break;
+      }
       if (f.stand < 0) { f.wait = 'w.stand'; break; }
       if (!startTaxiIn(ctx, f)) f.wait = 'w.path';
       break;

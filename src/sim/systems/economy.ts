@@ -1,11 +1,13 @@
 import { clamp } from '../../core/math';
 import { AIRLINE_BY_ID } from '../data/airlines';
+import { AIRCRAFT } from '../data/aircraft';
+import { requiredRunway } from '../runway';
 import { BUILDINGS, INFRA, MODULES, STAND_COST, type InfraId, type TerminalModule } from '../data/buildings';
 import { SCENARIOS } from '../data/scenarios';
 import type { Ctx } from '../ctx';
 import type { DayReport } from '../types';
 
-export const BASE_CREW: Record<number, number> = { 1: 1100, 2: 2600, 3: 8000, 4: 22000, 5: 50000 };
+export const BASE_CREW: Record<number, number> = { 1: 1100, 2: 2600, 3: 5500, 4: 14000, 5: 30000 };
 
 /** Coste diario de mantenimiento de todo lo construido. */
 export function dailyUpkeep(ctx: Ctx): number {
@@ -71,6 +73,7 @@ export function closeDay(ctx: Ctx): DayReport {
   for (const c of ended) ctx.notice('n.contractEnded', { airline: AIRLINE_BY_ID[c.airline]!.name }, 'info');
   w.contracts = w.contracts.filter((c) => !(c.accepted && c.days === 0) && (c.accepted || c.offerExpires >= st.day + 1));
 
+  upgauge(ctx);
   updateRival(ctx);
   const inc = Object.values(w.ledgerToday.income).reduce((s, v) => s + v, 0);
   const exp = Object.values(w.ledgerToday.expense).reduce((s, v) => s + v, 0);
@@ -116,4 +119,22 @@ export function repayLoan(ctx: Ctx, id: number): boolean {
   if (!ctx.spend('loanRepay', l.amount)) return false;
   ctx.w.loans = ctx.w.loans.filter((x) => x.id !== id);
   return true;
+}
+
+/** Las aerolíneas pasan a aviones mayores cuando la pista y los puestos lo permiten (más pax por slot). */
+export function upgauge(ctx: Ctx): void {
+  const w = ctx.w;
+  const rwy = Math.max(...w.layout.runways.map((r) => Math.hypot(r.bx - r.ax, r.bz - r.az)));
+  const maxStand = Math.max(0, ...w.layout.stands.map((s) => s.size));
+  for (const c of w.contracts) {
+    if (!c.accepted) continue;
+    const def = AIRLINE_BY_ID[c.airline]!; const a = w.airlines.find((x) => x.id === c.airline);
+    if (!a || a.sat < 55) continue;
+    const cur = AIRCRAFT[c.fam];
+    const next = def.fleet.map((f) => AIRCRAFT[f]).filter((t) => t.seats > cur.seats && t.phase <= w.phase && requiredRunway(t.id, w.weather.temp) <= rwy && t.standSize <= maxStand).sort((x, y) => x.seats - y.seats)[0];
+    if (next && ctx.rng.chance(0.2)) {
+      c.fam = next.id; c.minStand = next.standSize;
+      ctx.notice('n.upgauge', { airline: def.name, fam: `fam.${next.id}` }, 'good');
+    }
+  }
 }

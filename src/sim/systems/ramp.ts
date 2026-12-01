@@ -96,6 +96,7 @@ function onDeboarded(ctx: Ctx, f: Flight): void {
   const spend = n * (0.8 + (w.terminal.modules.cafe > 0 ? 1.2 : 0)) * (al?.paxSpend ?? 1);
   ctx.earn('retail', spend);
   ctx.earn('carRental', n * 0.12 * 9);
+  ctx.earn('pax', n * w.fees.pax * 0.5); // tasa de seguridad y servicios en llegadas
   ctx.events.push({ k: 'deboarded', id: f.id, x: f.x, z: f.z, v: n });
 }
 
