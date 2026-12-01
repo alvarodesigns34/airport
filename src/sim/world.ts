@@ -54,7 +54,7 @@ export function createWorld(scenario: ScenarioId, seed: number, mode: 'campaign'
     vehicles: [],
     staff: [],
     policy: { separation: 'balanced', priority: 'punctuality', standPref: 'nearest', rampPriority: 'punctuality' },
-    fees: { landing: 16, pax: 20, parking: 30 },
+    fees: { landing: 25, pax: 32, parking: 40 },
     weather: { windFrom: sc.climate.windFrom, windKt: sc.climate.windKt, gustKt: 0, vis: 9999, rain: 0, snow: 0, storm: 0, sand: 0, cloud: 0.3, temp: 15, snowCover: 0, front: null, forecast: [] },
     terminal: { modules, checkinQ: 0, securityQ: 0, customsQ: 0, lounge: 0, landside: 0, cleanliness: 1 },
     ledgerToday: { income: {}, expense: {} },

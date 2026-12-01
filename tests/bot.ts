@@ -1,5 +1,5 @@
 import type { Sim } from '../src/sim/sim';
-import { pickStand } from '../src/sim/systems/atc';
+import { canDepart, pickStand } from '../src/sim/systems/atc';
 import { distToThreshold } from '../src/sim/systems/flights';
 
 /** Jugador automático: toma las decisiones de torre y rampa como haría un jugador atento. */
@@ -17,10 +17,7 @@ export function botStep(sim: Sim): void {
       const s = pickStand(sim.ctx, f, 5); if (s >= 0) sim.command({ t: 'assignStand', id: f.id, stand: s });
     }
     if (f.state === 'ready') sim.command({ t: 'clearTaxi', id: f.id });
-    if (f.state === 'holding' && !runwayBusy) {
-      const landing = approaches.some((o) => o.cleared.land && distToThreshold(o) < 3400);
-      if (!landing) sim.command({ t: 'clearTakeoff', id: f.id });
-    }
+    if (f.state === 'holding' && !runwayBusy && canDepart(sim.ctx, f, 8)) sim.command({ t: 'clearTakeoff', id: f.id });
   }
 }
 

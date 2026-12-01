@@ -32,7 +32,7 @@ export function loadFactor(ctx: Ctx, airline: string): number {
   const w = ctx.w; const sc = SCENARIOS[w.scenario];
   const al = AIRLINE_BY_ID[airline]!;
   const season = sc.season[monthOf(w.t)] ?? 1;
-  const feeIndex = (w.fees.pax / 20 + w.fees.landing / 16) / 2;
+  const feeIndex = (w.fees.pax / 32 + w.fees.landing / 25) / 2;
   const feePen = Math.max(0, feeIndex - 1) * al.priceSensitivity * 0.25;
   const rival = (w.rival.share - 0.5) * 0.2;
   const festival = w.events.some((e) => e.kind === 'festival' && e.start <= w.t + 1440 && e.end > w.t) ? 0.15 : 0;
@@ -62,15 +62,37 @@ export function scheduleContract(ctx: Ctx, c: Contract, day: number, fromMinute:
   const span = close - start - block - 60;
   c.dayFlights = 0; c.dayOnTime = 0;
   if (span <= 0) return;
+  // Movimientos ya programados ese día (llegadas y salidas) para respetar la separación de slots.
+  const taken: number[] = [];
+  for (const f of w.flights) { if (Math.floor(f.sta / 1440) === day) taken.push(f.sta); if (Math.floor(f.std / 1440) === day) taken.push(f.std); }
+  const sep = slotSeparation(ctx);
+  const free = (t: number) => taken.every((x) => Math.abs(x - t) >= sep);
   for (let i = 0; i < c.perDay; i++) {
     const slot = (i + 0.5) / c.perDay;
     const jitter = ctx.rng.range(-0.3, 0.3) / c.perDay;
     const m = start + 15 + span * clamp(slot + jitter, 0, 1);
-    const sta = day * 1440 + Math.round(m / 5) * 5;
-    const std = sta + block + Math.round(ctx.rng.range(0, 4)) * 5;
+    const want = day * 1440 + Math.round(m / 5) * 5;
+    // Busca el slot libre más cercano para la llegada y su salida asociada.
+    let sta = -1, std = -1;
+    for (let k = 0; k < 60 && sta < 0; k++) for (const sgn of [1, -1]) {
+      const a = want + sgn * k * 5; const d = a + block + Math.round(ctx.rng.range(0, 3)) * 5;
+      if (a < day * 1440 + start || d > day * 1440 + close) continue;
+      if (free(a) && free(d)) { sta = a; std = d; break; }
+    }
+    if (sta < 0) continue; // día completo: la aerolínea vuela menos (sin capacidad)
+    taken.push(sta, std);
     newFlight(ctx, c.airline, c.fam, sta, std, c.id);
     c.dayFlights++;
   }
+}
+
+/** Separación mínima entre movimientos programados (min de juego) según pistas y salidas rápidas. */
+export function slotSeparation(ctx: Ctx): number {
+  const w = ctx.w;
+  // Ocupación media observada de pista (min de juego, media móvil); estimación inicial conservadora.
+  const occ = w.layout.runways.map((r) => w.flags[`occ_${r.id}`] ?? 30);
+  const sep = w.layout.runways.length > 1 ? Math.max(...occ) / 2 : occ[0]!;
+  return Math.max(5, Math.round(sep * 1.1));
 }
 
 /** Tiempo programado en tierra (llegada a calzos fuera): carrera, rodaje estimado, escala y margen. */
@@ -79,8 +101,10 @@ export function groundBlock(ctx: Ctx, fam: AircraftFamily): number {
   const r = w.layout.runways[0]!;
   let d = 0, n = 0;
   for (const s of w.layout.stands) { d += Math.hypot(s.x - (r.ax + r.bx) / 2, s.z - (r.az + r.bz) / 2); n++; }
-  const taxi = visToGameMin((n ? d / n : 300) * 1.3 / type.taxiSpeed + 70);
-  return Math.round((taxi + type.turnaround + 20) / 5) * 5;
+  const est = visToGameMin((n ? d / n : 300) * 1.3 / type.taxiSpeed + 70);
+  // Las aerolíneas ajustan el horario al tiempo real observado (media móvil por familia).
+  const observed = w.flags[`tin_${fam}`] ?? est;
+  return Math.round((Math.max(est, observed) + type.turnaround + 20) / 5) * 5;
 }
 
 /** Ofertas de contrato nuevas según fase, reputación y pista disponible. */
@@ -93,6 +117,12 @@ export function generateOffers(ctx: Ctx, force = false): void {
   const cargoOk = w.layout.buildings.some((b) => b.kind === 'cargo_terminal');
   const pool = cargoOk ? [...candidates, ...AIRLINES.filter((a) => a.kind === 'cargo' && a.phase <= w.phase)] : candidates;
   if (!pool.length) return;
+  // Capacidad: movimientos diarios disponibles según la ocupación medida de pista.
+  const [open, close] = opsWindow(ctx, dayOf(w.t));
+  const capacity = Math.floor((close - open) / slotSeparation(ctx)) * Math.max(1, w.layout.runways.length > 1 ? 1 : 1);
+  const used = w.contracts.filter((c) => c.accepted).reduce((a, c) => a + c.perDay * 2, 0);
+  w.flags.capacity = capacity; w.flags.capUsed = used;
+  if (used >= capacity * 0.95 && !force) return;
   const n = force ? 1 : ctx.rng.int(0, 2);
   for (let i = 0; i < n; i++) {
     const al = pool[Math.floor(ctx.rng.next() * pool.length)]!;

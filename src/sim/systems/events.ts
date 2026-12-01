@@ -136,7 +136,7 @@ export function divertFlight(ctx: Ctx, f: Flight, reason: string): void {
   ctx.res.releaseAll(f.id); f.owned = [];
   if (w.runwayLock[f.runway] === f.id) w.runwayLock[f.runway] = 0;
   f.state = 'diverted'; f.st = w.t;
-  const al = w.airlines.find((a) => a.id === f.airline); if (al) al.sat = clamp(al.sat - 6, 0, 100);
+  const al = w.airlines.find((a) => a.id === f.airline); if (al) al.sat = clamp(al.sat - 3, 0, 100);
   w.reputation = clamp(w.reputation - 0.6, 0, 100);
   ctx.notice('n.diverted', { cs: f.cs, reason: `why.${reason}` }, 'bad');
   ctx.events.push({ k: 'diverted', id: f.id });

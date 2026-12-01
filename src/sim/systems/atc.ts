@@ -4,7 +4,7 @@ import { buildSmoothPath } from '../ground/path';
 import { activeDir, alongRunway, arrivalRunway, departureRunway, requiredRunway, runwayExits, runwayGeo, windComponents } from '../runway';
 import type { Flight } from '../types';
 import { isNight } from '../world';
-import { DECISION_DIST, FINAL_DIST, L_BEACON, L_LOGO, L_NAV, distToThreshold, findPathFor, reserve, setState, startTaxiIn, TDZ } from './flights';
+import { DECISION_DIST, FINAL_DIST, LOCK_DIST, L_BEACON, L_LOGO, L_NAV, distToThreshold, findPathFor, reserve, setState, startTaxiIn, TDZ } from './flights';
 
 export interface Result { ok: boolean; reason?: string; warn?: string }
 const fail = (reason: string): Result => ({ ok: false, reason });
@@ -157,7 +157,7 @@ function offBlock(ctx: Ctx, f: Flight): void {
   if (c && onTime) c.dayOnTime++;
   f.sat = Math.max(0, f.sat - Math.min(25, delay / 8));
   const al = w.airlines.find((a) => a.id === f.airline);
-  if (al) al.sat = Math.max(0, Math.min(100, al.sat + (onTime ? 1.2 : -Math.min(6, delay / 25))));
+  if (al) al.sat = Math.max(0, Math.min(100, al.sat + (onTime ? 0.8 : -Math.min(2.5, delay / 40))));
 }
 
 /** Puntos de un giro de 180º en pista a partir de (px,pz) viajando en (dx,dz). */
@@ -229,7 +229,8 @@ export function runDelegation(ctx: Ctx): void {
         acted = clearLanding(ctx, f).ok || acted;
       } else if (f.state === 'holding' && !f.cleared.takeoff) {
         const quiet = w.policy.priority === 'noise' && isNight(w);
-        if (!quiet && nearestLandingDist(ctx) > sepMargin && !ctx.rng.chance(Math.max(0, 0.25 - tower * 0.05))) acted = clearTakeoff(ctx, f).ok;
+        const margin = sepMargin / 120 - (tower - 3) * 2; // segundos de colchón según política y habilidad
+        if (!quiet && canDepart(ctx, f, margin) && !ctx.rng.chance(Math.max(0, 0.25 - tower * 0.05))) acted = clearTakeoff(ctx, f).ok;
       }
     }
     if (ground > 0) {
@@ -257,3 +258,59 @@ export function pickStand(ctx: Ctx, f: Flight, skill: number): number {
   return best;
 }
 
+
+// ─── Secuenciación de pista (predicciones) ───────────────────────────────────
+
+/** Segundos visuales hasta que la pista quede libre según quién la ocupa. */
+export function runwayFreeIn(ctx: Ctx, runwayId: number): number {
+  const lock = ctx.w.runwayLock[runwayId] ?? 0; if (!lock) return 0;
+  const f = ctx.w.flights.find((x) => x.id === lock); if (!f) return 0;
+  const type = AIRCRAFT[f.fam];
+  const rem = f.path ? Math.max(0, f.path.length - f.s) : 0;
+  switch (f.state) {
+    case 'approach': return distToThreshold(f) / type.approachSpeed + 30;
+    case 'landing': return landingOccupancy(ctx, f) * 0.8;
+    case 'rollout': return rem / type.taxiSpeed + 6;
+    case 'lineup': return rem / type.taxiSpeed + (type.approachSpeed * 1.08) / 2.4 + 8;
+    case 'takeoff': return Math.max(2, (type.approachSpeed * 1.08 - f.spd) / 2.6) + 3;
+    default: return 6;
+  }
+}
+
+/** Tiempo estimado (s) que un despegue ocupará la pista desde el punto de espera. */
+export function departureOccupancy(ctx: Ctx, f: Flight): number {
+  const type = AIRCRAFT[f.fam];
+  const H = ctx.g.nodes[f.holdNode]; if (!H) return 60;
+  const r = ctx.w.layout.runways.find((x) => x.id === f.runway)!; const geo = runwayGeo(r, f.dir);
+  const R = H.edges.map((e) => ctx.g.nodes[e.to]!).find((n) => n.kind === 'rwy');
+  const dR = R ? alongRunway(geo, R.x, R.z) : 0;
+  const need = requiredRunway(f.fam, ctx.w.weather.temp);
+  const backtrack = geo.len - dR >= need ? 0 : dR;
+  return 90 / type.taxiSpeed + backtrack / type.taxiSpeed + (backtrack ? 25 : 0) + (type.approachSpeed * 1.08) / 2.4 + 10;
+}
+
+/** Segundos hasta que la siguiente llegada autorizada tome la pista (o Infinity). */
+export function nextArrivalLockIn(ctx: Ctx, runwayId: number): number {
+  let t = Infinity;
+  for (const o of ctx.w.flights) if (o.state === 'approach' && o.runway === runwayId) t = Math.min(t, Math.max(0, distToThreshold(o) - LOCK_DIST) / AIRCRAFT[o.fam].approachSpeed);
+  return t;
+}
+
+/** ¿Cabe un despegue antes de la siguiente llegada con el margen de la política? */
+export function canDepart(ctx: Ctx, f: Flight, margin = 10): boolean {
+  if (runwayFreeIn(ctx, f.runway) > 0) return false;
+  return nextArrivalLockIn(ctx, f.runway) > departureOccupancy(ctx, f) + margin;
+}
+
+/** Tiempo (s) que una llegada ocupará la pista desde el umbral hasta abandonarla. */
+export function landingOccupancy(ctx: Ctx, f: Flight): number {
+  const type = AIRCRAFT[f.fam]; const r = arrivalRunway(ctx.w);
+  const geo = runwayGeo(r, f.state === 'approach' ? f.dir : activeDir(ctx.w, r));
+  const va = type.approachSpeed, vt = type.taxiSpeed;
+  const stop = TDZ + (va * va - vt * vt) / (2 * 3.2);
+  const ex = f.exitNode >= 0 ? f.exitNode : pickExit(ctx, f, geo);
+  const hold = ctx.g.nodes[ex]; const R = hold?.edges.map((e) => ctx.g.nodes[e.to]!).find((n) => n.kind === 'rwy');
+  const d = R ? alongRunway(geo, R.x, R.z) : stop;
+  const roll = (stop - TDZ) / ((va + vt) / 2) + TDZ / va;
+  return d >= stop ? roll + (d - stop) / vt + 22 : roll + (stop - d) / vt + 40;
+}

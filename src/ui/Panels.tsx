@@ -104,6 +104,7 @@ function AirlinesPanel({ s }: { s: UiState }) {
   };
   return (
     <Panel title={t('c.title')}>
+      <div class="card"><div class="row"><span class="grow"><div class="t1">{t('c.capacity')}</div><div class="t2">{t('c.capacityD', { m: s.capacity.sep })}</div></span><span class="num" style={{ fontWeight: 800 }}>{s.capacity.used}/{s.capacity.slots}</span></div><div class="bar2"><i style={{ width: `${Math.min(100, s.capacity.used / Math.max(1, s.capacity.slots) * 100)}%`, background: s.capacity.used > s.capacity.slots * 0.9 ? 'var(--amber)' : 'var(--cyan)' }} /></div></div>
       <div class="sec">{t('c.offers')}</div>
       {offers.length ? offers.map((c) => <C key={c.id} c={c} />) : <div class="t2">{t('c.none')}</div>}
       <div class="sec">{t('c.active')}</div>

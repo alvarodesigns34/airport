@@ -38,4 +38,5 @@ export interface UiState {
   achievements: string[];
   sandbox: { infiniteMoney: boolean; events: boolean };
   curfew: boolean;
+  capacity: { slots: number; used: number; sep: number };
 }

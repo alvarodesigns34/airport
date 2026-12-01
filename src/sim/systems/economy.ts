@@ -5,7 +5,7 @@ import { SCENARIOS } from '../data/scenarios';
 import type { Ctx } from '../ctx';
 import type { DayReport } from '../types';
 
-export const BASE_CREW: Record<number, number> = { 1: 1100, 2: 4200, 3: 12000, 4: 32000, 5: 70000 };
+export const BASE_CREW: Record<number, number> = { 1: 1100, 2: 2600, 3: 8000, 4: 22000, 5: 50000 };
 
 /** Coste diario de mantenimiento de todo lo construido. */
 export function dailyUpkeep(ctx: Ctx): number {
@@ -48,8 +48,10 @@ export function closeDay(ctx: Ctx): DayReport {
   for (const a of w.airlines) {
     if (!a.active || a.leftDay >= 0) continue;
     const def = AIRLINE_BY_ID[a.id]!;
-    const feeIdx = (w.fees.pax / 20 + w.fees.landing / 16) / 2;
-    a.sat = clamp(a.sat + (sat - 65) * 0.05 * def.service - Math.max(0, feeIdx - 1) * 6 * def.priceSensitivity + 0.5, 0, 100);
+    const feeIdx = (w.fees.pax / 32 + w.fees.landing / 25) / 2;
+    // Tendencia diaria hacia un valor que refleja puntualidad, servicio y tasas (cambios graduales y legibles).
+    const target = clamp(35 + otp * 45 * def.punctuality / 0.6 + (sat - 60) * 0.5 * def.service - Math.max(0, feeIdx - 1) * 40 * def.priceSensitivity, 0, 100);
+    a.sat = clamp(a.sat + (target - a.sat) * 0.25, 0, 100);
     const hasContract = w.contracts.some((c) => c.accepted && c.airline === a.id);
     if (!hasContract) continue;
     if (a.sat < 28) {
@@ -83,7 +85,7 @@ export function closeDay(ctx: Ctx): DayReport {
 /** El aeropuerto rival reacciona: ajusta tasas, invierte y capta cuota. */
 export function updateRival(ctx: Ctx): void {
   const w = ctx.w; const r = w.rival; const sc = SCENARIOS[w.scenario];
-  const feeIdx = (w.fees.pax / 20 + w.fees.landing / 16) / 2;
+  const feeIdx = (w.fees.pax / 32 + w.fees.landing / 25) / 2;
   const myScore = w.reputation * 1.0 - (feeIdx - 1) * 25 + w.layout.stands.length * 1.5;
   const rivalScore = r.quality - (r.fees - 1) * 25 + 10 * sc.rival.strength;
   const target = clamp(0.5 + (rivalScore - myScore) / 120, 0.1, 0.9);

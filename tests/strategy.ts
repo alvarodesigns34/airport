@@ -21,7 +21,8 @@ export class StrategyBot {
     // Contratos: aceptar si hay capacidad de puestos razonable
     const accepted = w.contracts.filter((c) => c.accepted).reduce((a, c) => a + c.perDay, 0);
     for (const c of w.contracts.filter((k) => !k.accepted)) {
-      if (accepted + c.perDay <= w.layout.stands.length * 3.2) { s.command({ t: 'acceptContract', id: c.id }); }
+      const capLeft = (w.flags.capacity ?? 20) - (accepted * 2);
+      if (accepted + c.perDay <= w.layout.stands.length * 3.2 && c.perDay * 2 <= capLeft) { s.command({ t: 'acceptContract', id: c.id }); }
     }
     // Fase
     if (s.ui().phaseReady) { const r = s.command({ t: 'advancePhase' }); if (r.ok) this.log.push(`día ${w.stats.day}: fase ${w.phase}`); }

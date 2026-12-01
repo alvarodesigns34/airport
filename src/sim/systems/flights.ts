@@ -2,14 +2,14 @@ import { angDiff, clamp } from '../../core/math';
 import { AIRCRAFT } from '../data/aircraft';
 import type { Ctx } from '../ctx';
 import { findPath } from '../ground/astar';
-import { pickExit } from './atc';
+import { opsCheck, pickExit, standTaken } from './atc';
 import { buildSmoothPath, samplePath, type PathData } from '../ground/path';
 import { activeDir, alongRunway, arrivalRunway, runwayGeo, type RunwayGeo } from '../runway';
 import { TICK_DT, type Flight, type FlightState } from '../types';
 
 export const FINAL_DIST = 3600;     // m desde el umbral donde aparecen las llegadas
-export const DECISION_DIST = 1500;  // sin autorización aquí → motor y al aire
-export const LOCK_DIST = 1000;      // aquí se toma la pista; si está ocupada → motor y al aire
+export const DECISION_DIST = 1300;  // sin autorización aquí → motor y al aire
+export const LOCK_DIST = 600;       // aquí se toma la pista; si está ocupada → motor y al aire
 export const TDZ = 300;             // punto de toma de contacto tras el umbral
 const GLIDE = Math.tan(3 * Math.PI / 180);
 const PATTERN_ALT = FINAL_DIST * GLIDE;
@@ -115,7 +115,7 @@ export function goAround(ctx: Ctx, f: Flight, reason: string): void {
   f.gear = 1; f.rpm = 1;
   ctx.events.push({ k: 'goaround', id: f.id, x: f.x, z: f.z, s: reason });
   ctx.notice('n.goaround', { cs: f.cs, reason: `why.${reason}` }, 'warn', [f.x, f.z]);
-  const al = ctx.w.airlines.find((a) => a.id === f.airline); if (al) al.sat = Math.max(0, al.sat - 4);
+  const al = ctx.w.airlines.find((a) => a.id === f.airline); if (al) al.sat = Math.max(0, al.sat - 1.5);
 }
 
 function updateAir(ctx: Ctx, f: Flight): void {
@@ -167,7 +167,7 @@ function updateAir(ctx: Ctx, f: Flight): void {
     f.pitch = clamp(0.05 + above * 0.0004, 0, 0.2);
     if (f.y > 20) f.gear = Math.max(0, f.gear - TICK_DT * 0.3);
     if (f.y > 60) f.flaps = Math.max(0, f.flaps - TICK_DT * 0.15);
-    if (f.y > 40 && ctx.w.runwayLock[f.runway] === f.id) ctx.w.runwayLock[f.runway] = 0;
+    if (f.y > 12 && ctx.w.runwayLock[f.runway] === f.id) ctx.w.runwayLock[f.runway] = 0;
     if (f.y > 250) f.lights &= ~L_LANDING;
     if (f.s - f.phaseS > 4800) { setState(ctx, f, 'done'); }
   }
@@ -261,7 +261,8 @@ function updateGround(ctx: Ctx, f: Flight): void {
         const sn = ctx.g.standNode.get(f.stand)!;
         releaseOwned(ctx, f, [sn]);
         f.path = null; f.spd = 0; f.rpm = 0; f.lights = L_NAV | L_LOGO;
-        f.turn = { deb: 0, svc: 0, fuel: type.fuelNeed > 0 ? 0 : 1, brd: 0 };
+        if (f.turn.brd < 1) f.turn = { deb: 0, svc: 0, fuel: type.fuelNeed > 0 ? 0 : 1, brd: 0 };
+        if (f.ata > 0) { const k = `tin_${f.fam}`; const v = ctx.w.t - f.ata; ctx.w.flags[k] = ctx.w.flags[k] === undefined ? v : ctx.w.flags[k]! * 0.8 + v * 0.2; }
         setState(ctx, f, 'turnaround');
         ctx.events.push({ k: 'onstand', id: f.id, x: f.x, z: f.z });
       }
@@ -292,6 +293,8 @@ function updateGround(ctx: Ctx, f: Flight): void {
     }
     case 'holding': {
       f.rpm = 0.2; f.wait = f.cleared.takeoff ? '' : 'w.takeoff';
+      // Si la operación se cierra (noche sin balizamiento, toque de queda) vuelve a un puesto a pernoctar.
+      if (ctx.w.t - f.st > 50 && !opsCheck(ctx, false, 45).ok) returnToStand(ctx, f);
       break;
     }
     case 'lineup': {
@@ -311,7 +314,7 @@ function updateGround(ctx: Ctx, f: Flight): void {
     }
     case 'takeoff': {
       const vr = type.approachSpeed * 1.08;
-      f.spd = Math.min(vr * 1.3, f.spd + (type.engineKind === 'prop' ? 2.2 : 2.7) * TICK_DT);
+      f.spd = Math.min(vr * 1.3, f.spd + (type.engineKind === 'jet' ? 3.0 : 2.6) * TICK_DT);
       f.rpm = 1;
       f.s += f.spd * TICK_DT;
       samplePath(f.path!, f.s, tmp, f.seg); f.seg = tmp.seg; f.x = tmp.x; f.z = tmp.z;
@@ -357,7 +360,7 @@ function onDeparted(ctx: Ctx, f: Flight): void {
   ctx.earn('pax', paxRev);
   if (f.stand >= 0) w.flags[`rev${f.stand}`] = (w.flags[`rev${f.stand}`] ?? 0) * 0.9 + paxRev + f.spend + w.fees.landing * AIRCRAFT[f.fam].mtow;
   const al = w.airlines.find((a) => a.id === f.airline);
-  if (al) al.sat = clamp(al.sat - f.ga * 1.5 - (f.tankered ? 1.5 : 0) + 0.3, 0, 100);
+  if (al) al.sat = clamp(al.sat - (f.tankered ? 0.5 : 0) + 0.3, 0, 100);
   w.stats.paxDay += f.boarded; w.stats.paxTotal += f.boarded;
   w.stats.satDay += f.sat * f.boarded; w.stats.satCount += f.boarded;
   w.stats.noiseDay += AIRCRAFT[f.fam].noise * (isNightFlag(ctx) ? 3 : 1);
@@ -367,4 +370,24 @@ function isNightFlag(ctx: Ctx): boolean { return (ctx.w.flags.night ?? 0) > 0; }
 export function updateFlightKinematics(ctx: Ctx, f: Flight): void {
   if (f.state === 'approach' || f.state === 'goaround' || f.state === 'climb') updateAir(ctx, f);
   else updateGround(ctx, f);
+}
+
+/** Vuelve del punto de espera a un puesto libre; sale al día siguiente (pasajeros reacomodados). */
+function returnToStand(ctx: Ctx, f: Flight): void {
+  const need = AIRCRAFT[f.fam].standSize;
+  const stands = [...ctx.w.layout.stands].sort((a, b) => (a.id === f.stand ? -1 : 0) - (b.id === f.stand ? -1 : 0));
+  for (const st of stands) {
+    if (st.size < need || standTaken(ctx, st.id, f.id)) continue;
+    const sn = ctx.g.standNode.get(st.id); if (sn === undefined) continue;
+    const path = findPathFor(ctx, f, f.holdNode, sn); if (!path || !reserve(ctx, f, path)) continue;
+    f.stand = st.id; f.exitNode = f.holdNode;
+    const pts = path.map((n) => [ctx.g.nodes[n]!.x, ctx.g.nodes[n]!.z] as [number, number]);
+    setPath(f, buildSmoothPath(pts, path, 22)); f.spd = 0;
+    setState(ctx, f, 'taxiIn');
+    f.paxIn = 0; f.deboarded = 0; f.turn = { deb: 1, svc: 1, fuel: 1, brd: 1 };
+    const next = (Math.floor(ctx.w.t / 1440) + 1) * 1440 + 7 * 60; f.std = next; f.sat = Math.max(0, f.sat - 25);
+    f.cleared.taxi = false; f.cleared.takeoff = false;
+    ctx.notice('n.overnight', { cs: f.cs }, 'warn', [f.x, f.z]);
+    return;
+  }
 }

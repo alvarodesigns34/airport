@@ -10,13 +10,13 @@ import { migrate } from './migrations';
 import { A_STRIDE, P_STRIDE, V_STRIDE, type Command } from './protocol';
 import { activeDir } from './runway';
 import { Agents } from './systems/agents';
-import { assignStand, clearLanding, clearTakeoff, clearTaxi, opsCheck, runDelegation, type Result } from './systems/atc';
+import { assignStand, clearLanding, clearTakeoff, clearTaxi, opsCheck, landingOccupancy, runDelegation, runwayFreeIn, standAvailable, type Result } from './systems/atc';
 import { closeDay, dailyUpkeep, repayLoan, takeLoan } from './systems/economy';
 import { checkDiversions, chooseEvent, dailyEvents, divertFlight, tickEvents } from './systems/events';
-import { FINAL_DIST, distToThreshold, goAround, setState, spawnOnFinal, updateFlightKinematics } from './systems/flights';
+import { FINAL_DIST, LOCK_DIST, distToThreshold, goAround, setState, spawnOnFinal, updateFlightKinematics } from './systems/flights';
 import { phaseReady, refreshObjectives, rollDailyObjective, updateEndConnector } from './systems/objectives';
 import { ensureFleet, updateTerminal, updateTurnaround, updateVehicles } from './systems/ramp';
-import { acceptContract, declineContract, generateOffers, groundBlock, newFlight, scheduleDay } from './systems/schedule';
+import { acceptContract, declineContract, generateOffers, groundBlock, newFlight, scheduleDay, slotSeparation } from './systems/schedule';
 import { planWeather, stormClosures, updateWeather, baseTemp } from './systems/weather';
 import { GAME_MIN_PER_TICK, visToGameMin, type Flight, type StaffRole, type World } from './types';
 import type { UiState } from './uistate';
@@ -147,6 +147,14 @@ export class Sim {
     }
     this.releaseFromStack();
     if (w.tick % 5 === 0) runDelegation(c);
+    // Medición de ocupación de pista (para la capacidad de slots).
+    for (const r of w.layout.runways) {
+      const lock = w.runwayLock[r.id] ?? 0; const key = `lk_${r.id}`, since = `lks_${r.id}`;
+      if ((w.flags[key] ?? 0) !== lock) {
+        if (w.flags[key]) { const d = w.t - (w.flags[since] ?? w.t); const k = `occ_${r.id}`; w.flags[k] = w.flags[k] === undefined ? d : w.flags[k]! * 0.9 + d * 0.1; }
+        w.flags[key] = lock; w.flags[since] = w.t;
+      }
+    }
     for (const f of w.flights) {
       if (f.state === 'turnaround') updateTurnaround(c, f);
       else if (f.state !== 'scheduled' && f.state !== 'holdingStack' && f.state !== 'done' && f.state !== 'diverted' && f.state !== 'cancelled') updateFlightKinematics(c, f);
@@ -166,10 +174,21 @@ export class Sim {
     const w = this.w;
     const stack = w.flights.filter((f) => f.state === 'holdingStack').sort((a, b) => (a.emergency ? -1 : 0) - (b.emergency ? -1 : 0) || a.sta - b.sta);
     const noOps = !opsCheck(this.ctx, true).ok;
+    // Hueco de salida: si un despegue lleva rato esperando, se retiene la siguiente llegada.
+    const waitingDep = w.flights.some((o) => o.state === 'holding' && w.t - o.st > 6);
     for (const f of stack) {
+      if (waitingDep && !f.emergency) break;
       if (noOps && !f.cleared.land) { if (w.t - f.st > 40) divertFlight(this.ctx, f, opsCheck(this.ctx, true).reason ?? 'ops'); continue; }
-      const busy = w.flights.some((o) => (o.state === 'approach' && o.s < 2600) || (o.state === 'goaround' && o.path && o.path.length - o.s < 1400));
+      const busy = w.flights.some((o) => (o.state === 'approach' && o.s < 2400) || (o.state === 'goaround' && o.path && o.path.length - o.s < 1400));
       if (busy) break;
+      // La aproximación anterior debe haber liberado la pista cuando esta llegue a 1.000 m.
+      const travel = (FINAL_DIST - LOCK_DIST) / AIRCRAFT[f.fam].approachSpeed;
+      const rwy = w.layout.runways[0]!.id;
+      let busyUntil = runwayFreeIn(this.ctx, rwy);
+      for (const o of w.flights) if (o.state === 'approach' || o.state === 'landing') busyUntil = Math.max(busyUntil, distToThreshold(o) / AIRCRAFT[o.fam].approachSpeed + landingOccupancy(this.ctx, o));
+      if (busyUntil > travel + 4) break;
+      // No se libera de la espera si no habrá puesto (evita motores y al aire en cadena).
+      if (!f.emergency && !standAvailable(this.ctx, f)) continue;
       spawnOnFinal(this.ctx, f);
       break;
     }
@@ -346,6 +365,7 @@ export class Sim {
       achievements: [...w.achievements],
       sandbox: { ...w.sandbox },
       curfew: (w.flags.curfew ?? 0) > 0,
+      capacity: { slots: w.flags.capacity ?? 0, used: w.flags.capUsed ?? 0, sep: slotSeparation(this.ctx) },
     };
   }
 
