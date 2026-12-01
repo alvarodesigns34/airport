@@ -1,7 +1,7 @@
 import { AIRCRAFT } from '../data/aircraft';
 import type { Ctx } from '../ctx';
 import { buildSmoothPath } from '../ground/path';
-import { activeDir, alongRunway, requiredRunway, runwayExits, runwayGeo, windComponents } from '../runway';
+import { activeDir, alongRunway, arrivalRunway, departureRunway, requiredRunway, runwayExits, runwayGeo, windComponents } from '../runway';
 import type { Flight } from '../types';
 import { isNight } from '../world';
 import { DECISION_DIST, FINAL_DIST, L_BEACON, L_LOGO, L_NAV, distToThreshold, findPathFor, reserve, setState, startTaxiIn, TDZ } from './flights';
@@ -16,6 +16,7 @@ export function opsCheck(ctx: Ctx, landing: boolean, graceMin = 0): Result {
   const w = ctx.w;
   if (w.t < w.runwayClosedUntil) return fail('rwyClosed');
   if (isNight(w, w.t - graceMin) && !w.infra.runway_lights) return fail('noLights');
+  if ((w.flags.curfew ?? 0) > 0) { const m = ((w.t % 1440) + 1440) % 1440; if (m >= 23 * 60 || m < 6 * 60) return fail('curfew'); }
   const vis = w.weather.vis;
   if (landing) {
     if (vis < 1500 && !w.infra.ils_cat1 && !w.infra.ils_cat3) return fail('belowMinima');
@@ -29,7 +30,7 @@ export function clearLanding(ctx: Ctx, f: Flight): Result {
   if (f.cleared.land) return fail('already');
   if (f.state !== 'approach' && f.state !== 'holdingStack') return fail('badState');
   if (f.state === 'approach' && distToThreshold(f) <= DECISION_DIST - 50) return fail('tooLate');
-  const r = ctx.w.layout.runways[0]!;
+  const r = arrivalRunway(ctx.w);
   const dir = f.state === 'approach' ? f.dir : activeDir(ctx.w, r);
   const geo = runwayGeo(r, dir);
   if (requiredRunway(f.fam, ctx.w.weather.temp, ctx.w.achievements.includes('perk_heat')) > geo.len) return fail('rwyShort');
@@ -95,7 +96,7 @@ export function clearTaxi(ctx: Ctx, f: Flight): Result {
   if (sn === undefined) return fail('noStand');
   const S = ctx.g.nodes[sn]!;
   const lead = S.edges[0]?.to; if (lead === undefined) return fail('noPath');
-  const r = ctx.w.layout.runways[0]!;
+  const r = departureRunway(ctx.w);
   const dir = activeDir(ctx.w, r);
   const geo = runwayGeo(r, dir);
   const need = requiredRunway(f.fam, ctx.w.weather.temp, ctx.w.achievements.includes('perk_heat'));

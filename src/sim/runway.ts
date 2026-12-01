@@ -58,3 +58,7 @@ export function activeDir(w: World, r: RunwayL): 0 | 1 {
   w.flags[key] = cur;
   return cur;
 }
+
+/** Operación segregada: con dos pistas, llegadas por la principal y salidas por la paralela. */
+export function arrivalRunway(w: World): RunwayL { return w.layout.runways[0]!; }
+export function departureRunway(w: World): RunwayL { return w.layout.runways[1] ?? w.layout.runways[0]!; }

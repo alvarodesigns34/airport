@@ -4,7 +4,7 @@ import type { Ctx } from '../ctx';
 import { findPath } from '../ground/astar';
 import { pickExit } from './atc';
 import { buildSmoothPath, samplePath, type PathData } from '../ground/path';
-import { activeDir, alongRunway, runwayGeo, type RunwayGeo } from '../runway';
+import { activeDir, alongRunway, arrivalRunway, runwayGeo, type RunwayGeo } from '../runway';
 import { TICK_DT, type Flight, type FlightState } from '../types';
 
 export const FINAL_DIST = 3600;     // m desde el umbral donde aparecen las llegadas
@@ -79,7 +79,7 @@ function setPath(f: Flight, p: PathData, reverse = false): void { f.path = p; f.
 // ─── Aire ────────────────────────────────────────────────────────────────────
 
 export function spawnOnFinal(ctx: Ctx, f: Flight): void {
-  const r = ctx.w.layout.runways[0]!;
+  const r = arrivalRunway(ctx.w);
   f.runway = r.id; f.dir = activeDir(ctx.w, r);
   const geo = runwayGeo(r, f.dir);
   const p = buildSmoothPath([[geo.tx - geo.ux * FINAL_DIST, geo.tz - geo.uz * FINAL_DIST], [geo.tx, geo.tz], [geo.ex, geo.ez]], [-1, -1, -1], 0);

@@ -184,6 +184,11 @@ export function applyBuild(ctx: Ctx, cmd: BuildCmd): { ok: true; entry: UndoEntr
       const def = INFRA[cmd.id];
       if (w.infra[cmd.id]) return { ok: false, reason: 'owned' };
       if (def.phase > w.phase) return { ok: false, reason: 'locked' };
+      if (cmd.id === 'second_runway') {
+        const z = Math.min(700, SCENARIOS[w.scenario].bounds.z1 - 110); const r0 = L.runways[0]!;
+        const strip = segmentOBB(r0.ax, z, r0.bx, z, 45 + 60, 30);
+        if (L.buildings.some((b) => obbOverlap(strip, buildingOBB(b))) || L.stands.some((st) => obbOverlap(strip, standOBB(st)))) return { ok: false, reason: 'blocked' };
+      }
       const cost = Math.round(def.cost * (cmd.id.startsWith('runway') || cmd.id === 'second_runway' ? landMult(ctx) : 1));
       if (!ctx.spend('construction', cost)) return { ok: false, reason: 'money' };
       w.infra[cmd.id] = true;
@@ -205,14 +210,19 @@ function applyInfraLayout(ctx: Ctx, id: InfraId): (() => void) | null {
     return () => { r.ax = before.ax; r.bx = before.bx; r.width = before.width; ctx.rebuildGraph(); };
   }
   if (id === 'second_runway') {
-    const nr = { ...r, id: L.nextId++, az: -420, bz: -420, name: ['09L', '27R'] as [string, string] };
+    // Pista paralela al norte de la terminal (sin cruces con la de llegadas).
+    const z = Math.min(700, SCENARIOS[ctx.w.scenario].bounds.z1 - 110);
+    const nr = { ...r, id: L.nextId++, az: z, bz: z, width: Math.max(r.width, 45), name: ['09L', '27R'] as [string, string] };
     r.name = ['09R', '27L'];
     L.runways.push(nr); ctx.w.runwayLock[nr.id] = 0;
-    const links: TaxiwayL[] = [];
-    for (const x of [r.ax + 60, 0, r.bx - 60]) links.push({ id: L.nextId++, ax: x, az: 0, bx: x, bz: -420 });
+    const links: TaxiwayL[] = [
+      { id: L.nextId++, ax: r.ax + 80, az: 120, bx: r.bx - 80, bz: 120 },
+      { id: L.nextId++, ax: r.ax + 80, az: 120, bx: r.ax + 80, bz: z },
+      { id: L.nextId++, ax: r.bx - 80, az: 120, bx: r.bx - 80, bz: z },
+    ];
     L.taxiways.push(...links);
     ctx.rebuildGraph();
-    return () => { L.runways = L.runways.filter((x) => x !== nr); L.taxiways = L.taxiways.filter((t) => !links.includes(t)); ctx.rebuildGraph(); };
+    return () => { L.runways = L.runways.filter((x) => x !== nr); r.name = ['09', '27']; L.taxiways = L.taxiways.filter((t) => !links.includes(t)); ctx.rebuildGraph(); };
   }
   return null;
 }

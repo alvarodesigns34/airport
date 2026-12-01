@@ -11,6 +11,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test --trace off",
+    "shots": "node tools/shots.ts",
+    "soak": "vitest run tests/soak.long.ts --config vitest.soak.config.ts",
     "check": "npm run typecheck && npm run lint && node tools/check-placeholders.ts && npm run test"
   },
   "dependencies": {

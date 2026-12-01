@@ -16,6 +16,8 @@ import { Buildings } from './world/Buildings';
 import { LightSprites } from './world/LightSprites';
 import { Surfaces } from './world/Surfaces';
 import { Terrain } from './world/Terrain';
+import { GroundLife } from './world/GroundLife';
+import { Weather } from './world/Weather';
 
 const AIRPORT_NAMES: Record<ScenarioId, string> = { valle: 'Valle Alto', isla: 'Isla Coralina', dunas: 'Dunas de Sal', fiordo: 'Fiordo Norte', bahia: 'Bahía Metrópolis' };
 
@@ -26,6 +28,9 @@ export class World3D {
   surfaces = new Surfaces();
   buildings: Buildings;
   aircraft = new AircraftLayer();
+  life: GroundLife;
+  weather = new Weather();
+  road: Array<[number, number]> = [];
   dynLights = new LightSprites(4096, 'dynLights');
   staticLights = new LightSprites(6000, 'staticLights');
   private layout: Layout | null = null;
@@ -63,6 +68,12 @@ export class World3D {
     this.added = [this.terrain.inner, this.terrain.outer, this.surfaces.group, this.buildings.group, this.buildings.roofs, this.buildings.interior, this.buildings.scenery, this.aircraft.root, this.staticLights.sprite, this.dynLights.sprite, this.layerMesh, this.atmos.sky, this.atmos.sun, this.atmos.hemi];
     if (this.terrain.water) this.added.push(this.terrain.water);
     if (location.search.includes('nofog')) s.fog = null;
+    // Carretera de acceso: bordillo de la terminal → aparcamiento → límite → pueblo.
+    this.road = [[-60, 245], [60, 245], [60, 330], [60, sc.bounds.z1 + 150], [sc.town.x * 0.5, sc.bounds.z1 + 400], [sc.town.x, sc.town.z]];
+    this.life = new GroundLife(this.road);
+    s.add(this.life.root, this.weather.mesh);
+    this.added.push(this.life.root, this.weather.mesh);
+    this.surfaces.road = this.road;
     this.buildings.buildScenery(sc.bounds, sc.town);
     tr('scenery');
     const b = sc.bounds; engine.rig.bounds = { x0: b.x0 - 400, x1: b.x1 + 400, z0: b.z0 - 400, z1: b.z1 + 400 };
@@ -105,7 +116,6 @@ export class World3D {
   dispose(): void {
     const s = this.engine.scene;
     for (const o of this.added) s.remove(o);
-    s.traverse(() => undefined);
     this.terrain.dispose();
     this.client.layoutSubs.clear();
   }
@@ -199,7 +209,9 @@ export class World3D {
     L.end();
     const D = this.dynLights; D.begin();
     this.aircraft.update(this.client, now, dt, D);
+    this.life.update(this.client, this.aircraft.poses, now, dt, D, night);
     D.end();
+    this.weather.update(rig.target, rig.distance, rain, snow, wx?.windFrom ?? 0, wx?.windKt ?? 0, night);
   }
 
   get focusPoint(): Vector3 { return this.engine.rig.target; }

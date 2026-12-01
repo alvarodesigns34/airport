@@ -1,5 +1,5 @@
 import { setLang, t } from '../i18n';
-import { SCENARIO_ORDER, type ScenarioId } from '../sim/data/scenarios';
+import { SCENARIOS, SCENARIO_ORDER, type ScenarioId } from '../sim/data/scenarios';
 import type { SimEvent } from '../sim/ctx';
 import { readSave, requestPersistence, writeSave } from '../platform/save';
 import { getSettings, onSettings, updateSettings, type Settings } from '../platform/settings';
@@ -175,7 +175,7 @@ function onSimEvents(events: SimEvent[]): void {
     if (demo) continue;
     if (e.k === 'money' && e.x !== undefined && e.z !== undefined && (e.v ?? 0) >= 50) spawnFloat(e.x, e.z, `+${fmtMoneyShort(e.v!)}`);
     if (e.k === 'objective') spawnFloat(g.engine.rig.target.x, g.engine.rig.target.z, `★ +${fmtMoneyShort(e.v ?? 0)}`, 'var(--amber)', 30);
-    if (e.k === 'dayReport') ui.set({ report: e.v ?? 0 });
+    if (e.k === 'dayReport') { ui.set({ report: e.v ?? 0 }); checkCampaign(); }
     if (e.k === 'phase') { ui.set({ report: null }); window.dispatchEvent(new CustomEvent('holdline-phase', { detail: e.v })); checkCampaign(); }
     if (e.k === 'touchdown') g.engine.rig.shake = Math.min(0.6, (e.v ?? 20) / 200) * (g.engine.rig.distance < 300 ? 1 : 0);
   }
@@ -186,7 +186,9 @@ function checkCampaign(): void {
   const s = session.game?.client.ui; if (!s || s.mode !== 'campaign') return;
   const i = SCENARIO_ORDER.indexOf(s.scenario);
   const st = getSettings();
-  if (i >= st.campaignUnlocked && s.phase >= 3) updateSettings({ campaignUnlocked: Math.min(4, i + 1), perks: Array.from(new Set([...st.perks, ...(i === 0 ? ['crosswind_veterans'] : i === 1 ? ['seasonal_staffing'] : i === 2 ? ['heat_ops'] : i === 3 ? ['deicing_crew'] : [])])) });
+  const goal = SCENARIOS[s.scenario].goal;
+  const reached = s.phase >= goal.phase && Math.max(s.stats.paxDay, s.stats.paxYesterday) >= goal.paxPerDay && s.reputation >= goal.reputation;
+  if (i >= st.campaignUnlocked && reached) updateSettings({ campaignUnlocked: Math.min(4, i + 1), perks: Array.from(new Set([...st.perks, ...(i === 0 ? ['crosswind_veterans'] : i === 1 ? ['seasonal_staffing'] : i === 2 ? ['heat_ops'] : i === 3 ? ['deicing_crew'] : [])])) });
 }
 
 export function isDemo(): boolean { return demo; }

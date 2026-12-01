@@ -24,7 +24,9 @@ export function updateTurnaround(ctx: Ctx, f: Flight): void {
     if (f.turn.deb >= 1) { f.turn.deb = 1; onDeboarded(ctx, f); }
     return;
   }
-  if (f.turn.svc < 1) f.turn.svc = Math.min(1, f.turn.svc + DT / (T * 0.25) * ramp);
+  // Con nevada sin plataforma de deshielo, el servicio se alarga (deshielo en el puesto).
+  const deice = w.weather.snow > 0.3 ? (w.layout.buildings.some((b) => b.kind === 'deicing_pad') || w.achievements.includes('perk_deicing') ? 1.1 : 1.7) : 1;
+  if (f.turn.svc < 1) f.turn.svc = Math.min(1, f.turn.svc + DT / (T * 0.25 * deice) * ramp);
   if (f.turn.fuel < 1) {
     const depot = w.layout.buildings.some((b) => b.kind === 'fuel_depot');
     if (!depot) { f.turn.fuel = 1; f.tankered = true; }
@@ -74,6 +76,19 @@ function rampFactor(ctx: Ctx): number {
 
 function onDeboarded(ctx: Ctx, f: Flight): void {
   const w = ctx.w; const n = Math.round(f.paxIn);
+  const type = AIRCRAFT[f.fam];
+  // Carga: ingresos por tonelada manipulada en la terminal de carga.
+  if (type.cargo) { const cargoT = type.mtow * 0.35; const term = w.layout.buildings.some((b) => b.kind === 'cargo_terminal'); ctx.earn('cargo', cargoT * (term ? 160 : 40) * (w.spec.primary === 'cargo' ? 1.5 : 1)); }
+  // Internacional (fuselaje ancho / bandera): aduana y equipajes condicionan la satisfacción.
+  const international = type.standSize >= 4 || AIRLINE_BY_ID[f.airline]?.kind === 'flag';
+  if (international && w.phase >= 4) {
+    const cap = w.terminal.modules.customs * MODULES.customs.capacity * 60;
+    if (cap < n) { w.stats.satDay += Math.max(0, 70 - (n - cap) / Math.max(1, n) * 60) * n * 0.2; w.stats.satCount += n * 0.2; }
+  }
+  if (w.phase >= 2 && w.terminal.modules.baggage === 0 && n > 40) { w.stats.satDay += 45 * n * 0.2; w.stats.satCount += n * 0.2; }
+  // Conexiones (hub): parte de los pasajeros no sale del aeropuerto y gasta en zona aire.
+  const transfer = w.spec.primary === 'hub' || w.spec.secondary === 'hub' ? 0.35 : w.phase >= 5 ? 0.15 : 0;
+  if (transfer > 0) ctx.earn('transfer', n * transfer * (6 + w.terminal.modules.dutyfree * 1.5));
   w.stats.paxDay += n; w.stats.paxTotal += n;
   w.terminal.landside += n;
   const al = AIRLINE_BY_ID[f.airline];
@@ -153,6 +168,7 @@ function depotOf(ctx: Ctx): [number, number, number] | null {
 }
 
 export function ensureFleet(ctx: Ctx): void {
+  ensurePlows(ctx);
   const w = ctx.w; const home = depotOf(ctx);
   const trucks = w.vehicles.filter((v) => v.kind === 'fuel');
   if (!home) { w.vehicles = w.vehicles.filter((v) => v.kind !== 'fuel'); return; }
@@ -206,6 +222,7 @@ export function updateVehicles(ctx: Ctx): void {
         if (f && f.state === 'turnaround') { v.task = 'serve'; v.hdg = f.hdg; }
         else sendHome(ctx, v);
       } else if (v.task === 'return') { v.task = 'idle'; v.lights = 0; v.hdg = v.home[2]; }
+      else if (v.task === 'plow') { ctx.w.weather.snowCover = Math.max(0, ctx.w.weather.snowCover - 0.35); sendHome(ctx, v); }
     }
   }
   // Camiones asignados a vuelos que ya no están en escala vuelven a casa.
@@ -214,5 +231,26 @@ export function updateVehicles(ctx: Ctx): void {
       const f = ctx.w.flights.find((x) => x.id === v.target);
       if (!f || f.state !== 'turnaround') sendHome(ctx, v);
     }
+  }
+}
+
+/** Quitanieves: la base de vehículos de tierra aporta 2; limpian la pista cuando hay nieve. */
+function ensurePlows(ctx: Ctx): void {
+  const w = ctx.w; const base = w.layout.buildings.find((b) => b.kind === 'ground_depot');
+  const plows = w.vehicles.filter((v) => v.kind === 'snow');
+  if (!base) { if (plows.length) w.vehicles = w.vehicles.filter((v) => v.kind !== 'snow'); return; }
+  for (let i = plows.length; i < 2; i++) {
+    const id = (w.flags.nextVeh = (w.flags.nextVeh ?? 1000) + 1);
+    const hx = base.x + i * 8 - 4, hz = base.z - base.d / 2 - 6;
+    w.vehicles.push({ id, kind: 'snow', x: hx, z: hz, hdg: Math.PI, spd: 0, path: null, s: 0, seg: 0, task: 'idle', target: -1, home: [hx, hz, Math.PI], attached: -1, lights: 0 });
+  }
+  // Salida a limpiar cuando la pista está libre y acumula nieve
+  const r = w.layout.runways[0]!;
+  for (const v of w.vehicles) {
+    if (v.kind !== 'snow' || v.task !== 'idle' || w.weather.snowCover < 0.2) continue;
+    if (w.runwayLock[r.id]) continue;
+    v.task = 'plow'; v.lights = 1;
+    const side = v.id % 2 ? 6 : -6;
+    routeVehicle(v, r.bx, r.bz + side, [r.ax, r.az + side]);
   }
 }

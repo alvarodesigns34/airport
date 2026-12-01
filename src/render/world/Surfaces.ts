@@ -84,6 +84,7 @@ export class Surfaces {
   private markMat: MeshStandardNodeMaterial;
   private textMat: MeshStandardNodeMaterial;
   private rwyMats = new Map<number, MeshStandardNodeMaterial>();
+  road: Array<[number, number]> = [];
 
   constructor() {
     const noise = getNoiseTexture();
@@ -220,6 +221,9 @@ export class Surfaces {
       const dx = t.bx - t.ax, dz = t.bz - t.az; const l = Math.hypot(dx, dz) || 1; const ox = dz / l * 19, oz = -dx / l * 19;
       mk.ribbon([[t.ax + ox, t.az + oz], [t.bx + ox, t.bz + oz]], 0.2, Y.mark, WHITE, 3, 2);
     }
+    // Carretera de acceso (lado tierra) con línea central discontinua
+    for (let i = 0; i + 1 < this.road.length; i++) { const [ax, az] = this.road[i]!, [bx, bz] = this.road[i + 1]!; tw.strip(ax, az, bx, bz, 9, Y.twy * 0.5); tw.disc(bx, bz, 4.5, Y.twy * 0.5, 12); }
+    mk.ribbon(this.road, 0.15, Y.mark, WHITE, 3, 6);
     const add = (b: GeoBuilder, mat: MeshStandardNodeMaterial, key: string) => {
       if (b.empty) return; const geo = b.build(); ledger.geometry(key, geo);
       const m = new Mesh(geo, mat); m.receiveShadow = true; m.renderOrder = 1; this.group.add(m);

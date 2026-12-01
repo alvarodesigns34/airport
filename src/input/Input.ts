@@ -13,7 +13,7 @@ interface Ptr { id: number; x: number; y: number; x0: number; y0: number; t0: nu
  */
 export class Input {
   private ptrs = new Map<number, Ptr>();
-  private gesture: { mode: 'undecided' | 'pan' | 'tilt'; cx: number; cy: number; dist: number; ang: number; ground: { x: number; z: number } | null } | null = null;
+  private gesture: { mode: 'undecided' | 'pan' | 'tilt'; cx: number; cy: number; dist: number; ang: number; sx: number; sy: number; sd: number; ground: { x: number; z: number } | null } | null = null;
   private panAnchor: { x: number; z: number } | null = null;
   private longTimer = 0;
   private lastTap = { t: 0, x: 0, y: 0 };
@@ -41,7 +41,7 @@ export class Input {
 
   private down(e: PointerEvent): void {
     if (!this.enabled || !session.game) return;
-    this.el.setPointerCapture?.(e.pointerId);
+    try { this.el.setPointerCapture?.(e.pointerId); } catch { /* puntero sintético o ya liberado */ }
     const p: Ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), type: e.pointerType };
     this.ptrs.set(e.pointerId, p);
     session.game.pointerActive = true;
@@ -69,7 +69,8 @@ export class Input {
   private startGesture(): void {
     const [a, b] = [...this.ptrs.values()] as [Ptr, Ptr];
     const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
-    this.gesture = { mode: 'undecided', cx, cy, dist: Math.hypot(b.x - a.x, b.y - a.y), ang: Math.atan2(b.y - a.y, b.x - a.x), ground: this.groundPoint(cx, cy) };
+    const d0 = Math.hypot(b.x - a.x, b.y - a.y);
+    this.gesture = { mode: 'undecided', cx, cy, dist: d0, ang: Math.atan2(b.y - a.y, b.x - a.x), sx: cx, sy: cy, sd: d0, ground: this.groundPoint(cx, cy) };
     this.panAnchor = null;
   }
 
@@ -92,10 +93,11 @@ export class Input {
       const dist = Math.hypot(b.x - a.x, b.y - a.y), ang = Math.atan2(b.y - a.y, b.x - a.x);
       const G = this.gesture;
       if (G.mode === 'undecided') {
-        const mvY = cy - G.cy, mvX = cx - G.cx;
+        // La decisión se toma con el desplazamiento acumulado desde el inicio del gesto.
+        const mvY = cy - G.sy, mvX = cx - G.sx, dd = Math.abs(dist - G.sd);
         const sideBySide = Math.abs(b.x - a.x) > Math.abs(b.y - a.y) * 1.3;
-        if (Math.hypot(mvX, mvY) > 14 || Math.abs(dist - G.dist) > 14) {
-          G.mode = sideBySide && Math.abs(mvY) > Math.abs(mvX) * 2 && Math.abs(dist - G.dist) < 18 ? 'tilt' : 'pan';
+        if (Math.hypot(mvX, mvY) > 14 || dd > 14) {
+          G.mode = sideBySide && Math.abs(mvY) > Math.abs(mvX) * 2 && dd < 18 ? 'tilt' : 'pan';
         }
       }
       if (G.mode === 'tilt') {

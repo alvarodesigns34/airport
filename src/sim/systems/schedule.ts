@@ -36,13 +36,14 @@ export function loadFactor(ctx: Ctx, airline: string): number {
   const feePen = Math.max(0, feeIndex - 1) * al.priceSensitivity * 0.25;
   const rival = (w.rival.share - 0.5) * 0.2;
   const festival = w.events.some((e) => e.kind === 'festival' && e.start <= w.t + 1440 && e.end > w.t) ? 0.15 : 0;
-  return clamp(0.42 + w.reputation * 0.0045 + (season - 1) * 0.35 - feePen - rival + festival, 0.25, 0.98);
+  const rail = w.layout.buildings.some((b) => b.kind === 'rail_station') ? 0.06 : 0;
+  return clamp(0.42 + w.reputation * 0.0045 + (season - 1) * 0.35 - feePen - rival + festival + rail, 0.25, 0.98);
 }
 
 /** Ventana operativa del día (min del día). Sin balizamiento: solo de día. */
 export function opsWindow(ctx: Ctx, day: number): [number, number] {
   const w = ctx.w;
-  if (w.infra.runway_lights) return [5 * 60 + 30, 23 * 60 + 30];
+  if (w.infra.runway_lights) return (w.flags.curfew ?? 0) > 0 ? [6 * 60, 22 * 60 + 30] : [5 * 60 + 30, 23 * 60 + 30];
   const { rise, set } = sunTimes(SCENARIOS[w.scenario].climate.latitude, day * 1440 + 720);
   return [Math.max(rise + 15, 6 * 60), Math.min(set - 30, 22 * 60)];
 }
