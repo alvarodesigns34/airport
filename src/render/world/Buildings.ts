@@ -1,0 +1,234 @@
+import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, Euler, type Texture } from 'three';
+import { MeshStandardNodeMaterial } from 'three/webgpu';
+import { attribute, float, mix, positionWorld, smoothstep, texture, uniform, uv, vec3, abs, select, normalWorld } from 'three/tsl';
+import { BUILDINGS } from '../../sim/data/buildings';
+import type { BuildingL, Layout } from '../../sim/layout';
+import { heightAt, isWater, type TerrainKind } from '../../sim/terrain';
+import { ledger } from '../ledger';
+import { GeoBuilder } from '../procedural/geom';
+import { canvasTexture, getNoiseTexture } from '../procedural/textures';
+
+type RGB = [number, number, number];
+const CONCRETE: RGB = [0.52, 0.5, 0.46], LIGHT: RGB = [0.72, 0.7, 0.66], DARK: RGB = [0.16, 0.16, 0.17], COPPER: RGB = [0.45, 0.22, 0.1], RED: RGB = [0.55, 0.06, 0.04], WHITE: RGB = [0.85, 0.85, 0.83], ROOF: RGB = [0.36, 0.37, 0.38], TANK: RGB = [0.82, 0.82, 0.8], ORANGE: RGB = [0.75, 0.32, 0.06];
+
+/** Rotación local → mundo de un edificio. */
+function place(b: BuildingL) {
+  const c = Math.cos(b.rot), s = Math.sin(b.rot);
+  return (lx: number, lz: number): [number, number] => [b.x + lx * c + lz * s, b.z - lx * s + lz * c];
+}
+
+export class Buildings {
+  group = new Group();
+  interior = new Group();
+  roofs = new Group();
+  night = uniform(0); snow = uniform(0); wet = uniform(0); cut = uniform(0);
+  private matSolid: MeshStandardNodeMaterial;
+  private matGlass: MeshStandardNodeMaterial;
+  private matMetal: MeshStandardNodeMaterial;
+  private matSign: MeshStandardNodeMaterial | null = null;
+  scenery = new Group();
+  constructor(private terrain: TerrainKind, private airportName: string) {
+    const noise = getNoiseTexture();
+    const n = texture(noise, positionWorld.xz.mul(1 / 9)).b;
+    const snowTop = this.snow.mul(smoothstep(0.6, 0.9, normalWorld.y));
+    this.matSolid = new MeshStandardNodeMaterial();
+    this.matSolid.colorNode = mix(attribute('color', 'vec3').mul(n.mul(0.15).add(0.9)), vec3(0.85, 0.87, 0.9), snowTop);
+    this.matSolid.roughnessNode = mix(float(0.85), float(0.4), this.wet);
+    // Vidrio: muro cortina con montantes; de noche se ilumina el interior.
+    this.matGlass = new MeshStandardNodeMaterial();
+    const u = uv();
+    const mull = smoothstep(0.06, 0.0, abs(u.x.div(3).fract().sub(0.5)).sub(0.46)).max(smoothstep(0.08, 0.0, abs(u.y.div(4).fract().sub(0.5)).sub(0.44)));
+    const lit = smoothstep(0.35, 0.65, texture(noise, u.mul(vec3(0.05, 0.13, 0).xy)).a);
+    this.matGlass.colorNode = mix(vec3(0.05, 0.08, 0.1), vec3(0.18, 0.19, 0.2), mull);
+    this.matGlass.roughnessNode = select(mull.greaterThan(0.5), float(0.5), float(0.06));
+    this.matGlass.metalnessNode = float(0.2);
+    this.matGlass.emissiveNode = vec3(1.0, 0.82, 0.58).mul(this.night).mul(float(1).sub(mull)).mul(lit.mul(0.9).add(0.25)).mul(1.2);
+    this.matMetal = new MeshStandardNodeMaterial();
+    this.matMetal.colorNode = mix(attribute('color', 'vec3'), vec3(0.85, 0.87, 0.9), snowTop);
+    this.matMetal.roughnessNode = float(0.42); this.matMetal.metalnessNode = float(0.55);
+  }
+
+  rebuild(layout: Layout): void {
+    for (const grp of [this.group, this.interior, this.roofs]) for (const c of [...grp.children]) { (c as Mesh).geometry?.dispose(); grp.remove(c); }
+    const solid = new GeoBuilder(), glass = new GeoBuilder(), metal = new GeoBuilder(), roof = new GeoBuilder(), inner = new GeoBuilder(), sign = new GeoBuilder();
+    for (const b of layout.buildings) this.buildOne(b, solid, glass, metal, roof, inner, sign);
+    const add = (gb: GeoBuilder, mat: MeshStandardNodeMaterial, key: string, grp: Group, shadow = true) => {
+      if (gb.empty) return; const g = gb.build(); ledger.geometry(key, g);
+      const m = new Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; grp.add(m);
+    };
+    add(solid, this.matSolid, 'bld-solid', this.group); add(glass, this.matGlass, 'bld-glass', this.group); add(metal, this.matMetal, 'bld-metal', this.group);
+    add(roof, this.matSolid, 'bld-roof', this.roofs); add(inner, this.matSolid, 'bld-inner', this.interior, false);
+    if (!sign.empty) { const g = sign.build(); ledger.geometry('bld-sign', g); this.group.add(new Mesh(g, this.signMaterial())); }
+  }
+
+  private signMaterial(): MeshStandardNodeMaterial {
+    if (this.matSign) return this.matSign;
+    const tex: Texture = canvasTexture('sign', 1024, 128, (c) => {
+      c.clearRect(0, 0, 1024, 128); c.fillStyle = '#ffffff'; c.font = 'bold 84px "DejaVu Sans", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(this.airportName.toUpperCase(), 512, 66);
+    });
+    const m = new MeshStandardNodeMaterial();
+    const t = texture(tex, uv());
+    m.colorNode = vec3(0.92, 0.92, 0.9); m.opacityNode = t.a; m.transparent = true;
+    m.emissiveNode = vec3(1, 0.95, 0.85).mul(t.a).mul(this.night.mul(2.5).add(0.05));
+    this.matSign = m; return m;
+  }
+
+  private buildOne(b: BuildingL, solid: GeoBuilder, glass: GeoBuilder, metal: GeoBuilder, roof: GeoBuilder, inner: GeoBuilder, sign: GeoBuilder): void {
+    const P = place(b); const def = BUILDINGS[b.kind]; const r = b.rot;
+    const at = (lx: number, lz: number) => P(lx, lz);
+    switch (b.kind) {
+      case 'terminal': {
+        const w = b.w, d = b.d, h = def.h;
+        let [x, z] = at(0, 0);
+        solid.box(x, 0, z, w + 2, 0.8, d + 2, r, LIGHT);
+        // Fachadas de vidrio (lado aire -Z y lado tierra +Z) entre pilares
+        [x, z] = at(0, -d / 2 + 0.2); glass.box(x, 0.8, z, w - 2, h - 2.4, 0.4, r, WHITE);
+        [x, z] = at(0, d / 2 - 0.2); glass.box(x, 0.8, z, w - 2, h - 2.4, 0.4, r, WHITE);
+        // Testeros macizos
+        for (const sx of [-1, 1]) { [x, z] = at(sx * (w / 2 - 1), 0); solid.box(x, 0.8, z, 2, h - 0.8, d, r, CONCRETE); }
+        for (let k = -3; k <= 3; k++) { for (const sz of [-1, 1]) { [x, z] = at(k * w / 7, sz * (d / 2 - 0.2)); solid.box(x, 0.8, z, 0.6, h - 2.4, 0.7, r, DARK); } }
+        // Cubierta (oculta en corte) con alero y lucernario
+        [x, z] = at(0, 0); roof.box(x, h - 1.6, z, w + 4, 1.2, d + 6, r, ROOF);
+        [x, z] = at(0, 0); roof.box(x, h - 0.4, z, w * 0.7, 0.5, 3, r, [0.25, 0.3, 0.33]);
+        for (let k = 0; k < 4; k++) { [x, z] = at(-w * 0.3 + k * 6, d * 0.25); roof.box(x, h - 0.4, z, 3, 1.4, 2.2, r, [0.6, 0.6, 0.6]); }
+        // Banda de cobre (acento)
+        [x, z] = at(0, d / 2 + 2.8); solid.box(x, h - 2.6, z, w + 4, 1.0, 0.4, r, COPPER);
+        // Rótulo con el nombre del aeropuerto (lado tierra)
+        const [sx0, sz0] = at(-w * 0.32, d / 2 + 3.05), [sx1, sz1] = at(w * 0.32, d / 2 + 3.05);
+        const sb = sign; const y0 = h - 2.55, y1 = h - 1.65;
+        const nx = Math.sin(r), nz = Math.cos(r);
+        const i0 = sb.vertex(sx0, y0, sz0, nx, 0, nz, 0, 0), i1 = sb.vertex(sx1, y0, sz1, nx, 0, nz, 1, 0), i2 = sb.vertex(sx1, y1, sz1, nx, 0, nz, 1, 1), i3 = sb.vertex(sx0, y1, sz0, nx, 0, nz, 0, 1);
+        sb.quad(i0, i1, i2, i3);
+        // Interior (vista en corte): suelo, mostradores, asientos, cafetería
+        [x, z] = at(0, 0); inner.box(x, 0.8, z, w - 3, 0.1, d - 1.5, r, [0.62, 0.6, 0.56]);
+        const m = b.modules ?? {};
+        const desks = Math.min(16, Math.max(2, m.checkin ?? 2));
+        for (let k = 0; k < desks; k++) { [x, z] = at(-w / 2 + 6 + k * ((w - 12) / Math.max(1, desks - 1)), d * 0.22); inner.box(x, 0.9, z, 1.8, 1.1, 0.8, r, [0.2, 0.32, 0.38]); }
+        for (let row = 0; row < 3; row++) for (let k = 0; k < 6; k++) { [x, z] = at(-w * 0.25 + k * 3.6, -d * 0.18 - row * 2.4); inner.box(x, 0.9, z, 3, 0.5, 0.7, r, [0.18, 0.2, 0.24]); }
+        [x, z] = at(-w * 0.4, -d * 0.2); inner.box(x, 0.9, z, 6, 1.1, 2, r, [0.45, 0.25, 0.12]);
+        break;
+      }
+      case 'tower': {
+        const [x, z] = at(0, 0);
+        solid.box(x, 0, z, 12, 3, 12, r, CONCRETE);
+        solid.cylinder(x, 3, z, 2.6, def.h - 9, 14, LIGHT, false);
+        solid.cylinder(x, def.h - 6, z, 5.5, 0.8, 14, CONCRETE);
+        glass.cylinder(x, def.h - 5.2, z, 5.2, 3.6, 10, WHITE, false);
+        solid.cylinder(x, def.h - 1.6, z, 5.8, 0.6, 14, DARK);
+        metal.cylinder(x, def.h - 1, z, 0.12, 4, 6, [0.8, 0.8, 0.8]);
+        break;
+      }
+      case 'hangar': {
+        const w = b.w, d = b.d, h = def.h;
+        let [x, z] = at(0, 0);
+        solid.box(x, 0, z, w, 4, d, r, CONCRETE);
+        // Cubierta curva (segmentos)
+        const seg = 8;
+        for (let k = 0; k < seg; k++) {
+          const a0 = Math.PI * k / seg, a1 = Math.PI * (k + 1) / seg;
+          const x0 = Math.cos(a0) * w / 2, y0 = Math.sin(a0) * (h - 4), x1 = Math.cos(a1) * w / 2, y1 = Math.sin(a1) * (h - 4);
+          const cx = (x0 + x1) / 2, cy = 4 + (y0 + y1) / 2; const len = Math.hypot(x1 - x0, y1 - y0);
+          [x, z] = at(cx, 0);
+          metal.box(x, cy - 0.2, z, len + 0.3, 0.4, d, r + 0, [0.55, 0.57, 0.6]);
+        }
+        [x, z] = at(0, -d / 2); metal.box(x, 0, z, w * 0.86, 9, 0.5, r, [0.4, 0.42, 0.45]);
+        break;
+      }
+      case 'fuel_depot': {
+        let [x, z] = at(0, 0); solid.box(x, 0, z, b.w, 0.6, b.d, r, CONCRETE);
+        for (const [lx, lz] of [[-8, 2], [0, 2], [8, 2]] as const) { [x, z] = at(lx, lz); metal.cylinder(x, 0.6, z, 3.4, 6.2, 16, TANK); }
+        [x, z] = at(0, -6.5); solid.box(x, 0.6, z, 10, 3, 4, r, [0.62, 0.6, 0.55]);
+        break;
+      }
+      case 'fire_station': {
+        let [x, z] = at(0, 0); solid.box(x, 0, z, b.w, def.h, b.d, r, [0.7, 0.68, 0.64]);
+        for (let k = -1; k <= 1; k++) { [x, z] = at(k * 8.5, -b.d / 2 - 0.1); solid.box(x, 0, z, 6.5, 5, 0.3, r, RED); }
+        [x, z] = at(b.w / 2 - 3, b.d / 2 - 3); solid.box(x, 0, z, 4, def.h + 6, 4, r, [0.6, 0.58, 0.55]);
+        break;
+      }
+      case 'car_park': {
+        const [x, z] = at(0, 0); solid.box(x, 0, z, b.w, 0.12, b.d, r, [0.17, 0.17, 0.18]);
+        for (let k = -5; k <= 5; k++) for (const lz of [-b.d * 0.25, b.d * 0.25]) { const [lx2, lz2] = at(k * 5, lz); solid.box(lx2, 0.12, lz2, 0.15, 0.02, 9, r, [0.8, 0.8, 0.78]); }
+        // Coches aparcados
+        let s = b.id * 7919;
+        const rnd = () => { s = (s * 1103515245 + 12345) >>> 0; return s / 4294967296; };
+        const cols: RGB[] = [[0.6, 0.6, 0.62], [0.08, 0.08, 0.09], [0.75, 0.75, 0.74], [0.35, 0.05, 0.05], [0.1, 0.18, 0.32], [0.5, 0.5, 0.48]];
+        for (let k = -5; k < 5; k++) for (const lz of [-b.d * 0.32, -b.d * 0.18, b.d * 0.18, b.d * 0.32]) {
+          if (rnd() < 0.3) continue;
+          const [cx, cz] = at(k * 5 + 2.5, lz); const col = cols[Math.floor(rnd() * cols.length)]!;
+          metal.box(cx, 0.15, cz, 1.8, 1.0, 4.3, r, col); metal.box(cx, 1.15, cz - 0.2 * Math.cos(r), 1.6, 0.5, 2.3, r, [col[0] * 0.5, col[1] * 0.5, col[2] * 0.55]);
+        }
+        break;
+      }
+      case 'hotel': { const [x, z] = at(0, 0); solid.box(x, 0, z, b.w, 4, b.d, r, CONCRETE); glass.box(x, 4, z, b.w - 2, def.h - 6, b.d - 2, r, WHITE); solid.box(x, def.h - 2, z, b.w, 2, b.d, r, LIGHT); break; }
+      case 'cargo_terminal': { let [x, z] = at(0, 0); metal.box(x, 0, z, b.w, def.h, b.d, r, [0.5, 0.52, 0.54]); for (let k = -4; k <= 4; k++) { [x, z] = at(k * 9, -b.d / 2 - 0.1); solid.box(x, 0, z, 6, 6, 0.3, r, ORANGE); } break; }
+      case 'rail_station': { let [x, z] = at(0, 0); solid.box(x, 0, z, b.w, 1.2, b.d, r, LIGHT); metal.box(x, def.h - 1, z, b.w + 6, 0.8, b.d + 4, r, [0.6, 0.62, 0.64]); for (let k = -4; k <= 4; k++) { [x, z] = at(k * 9, 0); solid.box(x, 1.2, z, 0.6, def.h - 2.2, 0.6, r, DARK); } break; }
+      case 'solar_farm': { for (let row = -4; row <= 4; row++) { const [x, z] = at(0, row * 6.5); metal.box(x, 0.8, z, b.w - 4, 0.15, 3.4, r, [0.05, 0.08, 0.16]); } break; }
+      case 'deicing_pad': { const [x, z] = at(0, 0); solid.box(x, 0, z, b.w, 0.1, b.d, r, [0.42, 0.4, 0.37]); for (const lx of [-b.w / 2 + 3, b.w / 2 - 3]) { const [px, pz] = at(lx, 0); metal.cylinder(px, 0, pz, 0.4, 9, 8, ORANGE); } break; }
+      case 'generator': { const [x, z] = at(0, 0); solid.box(x, 0, z, b.w, def.h, b.d, r, [0.45, 0.47, 0.43]); metal.cylinder(x + 4, def.h, z, 0.5, 5, 8, DARK); break; }
+      case 'bird_radar': { const [x, z] = at(0, 0); metal.cylinder(x, 0, z, 0.35, def.h, 8, [0.8, 0.8, 0.8]); metal.box(x, def.h, z, 4, 1.2, 0.5, r, WHITE); break; }
+      case 'ground_depot': { let [x, z] = at(0, 0); solid.box(x, 0, z, b.w, def.h, b.d, r, [0.6, 0.58, 0.52]); for (let k = -1; k <= 1; k++) { [x, z] = at(k * 10, -b.d / 2 - 0.1); solid.box(x, 0, z, 7, 4.5, 0.3, r, [0.75, 0.6, 0.1]); } break; }
+    }
+  }
+
+  /** Vegetación, pueblo y valla perimetral (decorado instanciado). */
+  buildScenery(bounds: { x0: number; x1: number; z0: number; z1: number }, town: { x: number; z: number }): void {
+    for (const c of [...this.scenery.children]) this.scenery.remove(c);
+    const kind = this.terrain;
+    // Árboles: copa + tronco en una sola geometría
+    const tree = new GeoBuilder();
+    const palm = kind === 'desert' || kind === 'island';
+    tree.cylinder(0, 0, 0, palm ? 0.25 : 0.35, palm ? 7 : 2.5, 6, [0.22, 0.16, 0.1], false);
+    if (palm) { for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; tree.box(Math.cos(a) * 1.8, 6.8, Math.sin(a) * 1.8, 4, 0.2, 0.9, a, [0.14, 0.26, 0.08]); } }
+    else { for (let k = 0; k < 3; k++) tree.cylinder(0, 2 + k * 2.4, 0, 3.2 - k * 0.9, 3, 7, [0.07 + k * 0.01, 0.15 + k * 0.02, 0.06], true); }
+    const tg = tree.build(); ledger.geometry('trees', tg);
+    const count = kind === 'desert' ? 600 : 3000;
+    const im = new InstancedMesh(tg, this.matSolid, count);
+    let s = 12345; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    const m = new Matrix4(), q = new Quaternion(), e = new Euler(), v = new Vector3(), sc = new Vector3();
+    let n = 0;
+    for (let tries = 0; tries < count * 6 && n < count; tries++) {
+      const x = (rnd() - 0.5) * 14000, z = (rnd() - 0.5) * 14000;
+      const inAirport = x > bounds.x0 - 150 && x < bounds.x1 + 150 && z > bounds.z0 - 150 && z < bounds.z1 + 150;
+      if (inAirport || isWater(kind, x, z)) continue;
+      // Agrupar en bosquetes
+      const cluster = Math.sin(x * 0.004) * Math.cos(z * 0.0037) + Math.sin(x * 0.0011 + z * 0.0009);
+      if (cluster < 0.35) continue;
+      const h = heightAt(kind, x, z); if (h > (kind === 'fjord' ? 300 : 800)) continue;
+      const k = 0.7 + rnd() * 0.8;
+      m.compose(v.set(x, h - 0.2, z), q.setFromEuler(e.set(0, rnd() * 6.28, 0)), sc.set(k, k * (0.8 + rnd() * 0.5), k));
+      im.setMatrixAt(n++, m);
+    }
+    im.count = n; im.castShadow = true; im.receiveShadow = true;
+    this.scenery.add(im);
+    // Pueblo: casas instanciadas
+    const house = new GeoBuilder(); house.box(0, 0, 0, 8, 6, 10, 0, [0.72, 0.66, 0.58]); house.box(0, 6, 0, 8.6, 1.4, 10.6, 0, [0.42, 0.18, 0.12]);
+    const hg = house.build(); ledger.geometry('houses', hg);
+    const hn = 260; const hm = new InstancedMesh(hg, this.matSolid, hn); let k2 = 0;
+    for (let i = 0; i < hn * 4 && k2 < hn; i++) {
+      const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * 620;
+      const x = town.x + Math.cos(a) * rr, z = town.z + Math.sin(a) * rr * 0.8;
+      if (isWater(kind, x, z)) continue;
+      const inAirport = x > bounds.x0 - 60 && x < bounds.x1 + 60 && z > bounds.z0 - 60 && z < bounds.z1 + 60; if (inAirport) continue;
+      const sz = 0.8 + rnd() * (kind === 'bay' ? 3.5 : 0.7);
+      m.compose(v.set(x, heightAt(kind, x, z), z), q.setFromEuler(e.set(0, Math.round(rnd() * 4) * Math.PI / 2 + 0.2, 0)), sc.set(sz, kind === 'bay' ? sz * (1 + rnd() * 4) : sz, sz));
+      hm.setMatrixAt(k2++, m);
+    }
+    hm.count = k2; hm.castShadow = true; hm.receiveShadow = true; this.scenery.add(hm);
+    // Valla perimetral
+    const fence = new GeoBuilder();
+    const seg = (ax: number, az: number, bx: number, bz: number) => { fence.strip(ax, az, bx, bz, 0.08, 2.2, [0.5, 0.5, 0.5]); };
+    void seg;
+    const { x0, x1, z0, z1 } = bounds;
+    for (const [ax, az, bx, bz] of [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]] as const) {
+      const len = Math.hypot(bx - ax, bz - az); const steps = Math.floor(len / 6);
+      for (let i = 0; i < steps; i++) {
+        const t = i / steps; const px = ax + (bx - ax) * t, pz = az + (bz - az) * t;
+        if (isWater(kind, px, pz)) continue;
+        fence.box(px, heightAt(kind, px, pz), pz, 0.12, 2.4, 0.12, 0, [0.45, 0.46, 0.47]);
+      }
+    }
+    if (!fence.empty) { const fg = fence.build(); ledger.geometry('fence', fg); const fm = new Mesh(fg, this.matMetal); this.scenery.add(fm); }
+  }
+}

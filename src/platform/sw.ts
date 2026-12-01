@@ -24,6 +24,7 @@ export function applyUpdate(): void {
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!('serviceWorker' in navigator) || import.meta.env.DEV) return null;
   try {
+    const hadController = !!navigator.serviceWorker.controller;
     const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
     if (reg.waiting && navigator.serviceWorker.controller) announce(reg.waiting);
     reg.addEventListener('updatefound', () => {
@@ -34,7 +35,8 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
       });
     });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloading) return;
+      // La primera instalación también cambia de controlador: solo se recarga en actualizaciones.
+      if (reloading || !hadController) return;
       reloading = true;
       window.location.reload();
     });

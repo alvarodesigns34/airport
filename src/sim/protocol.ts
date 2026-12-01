@@ -22,7 +22,8 @@ export type Command =
   | { t: 'advancePhase' }
   | { t: 'spec'; spec: SpecId; slot: 'primary' | 'secondary' }
   | { t: 'eventChoice'; id: number; choice: string }
-  | { t: 'sandbox'; infiniteMoney?: boolean; events?: boolean; phase?: number };
+  | { t: 'sandbox'; infiniteMoney?: boolean; events?: boolean; phase?: number }
+  | { t: 'autopilot'; on: boolean };
 
 /** Mensajes principal → worker */
 export type ToWorker =

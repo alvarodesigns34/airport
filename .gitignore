@@ -6,3 +6,4 @@ shots/tmp/
 *.log
 .DS_Store
 .vite/
+shots/tmp-*/

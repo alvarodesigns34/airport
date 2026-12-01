@@ -215,7 +215,8 @@ export function nearestLandingDist(ctx: Ctx): number {
 export function runDelegation(ctx: Ctx): void {
   const w = ctx.w;
   const best = (role: string) => w.staff.filter((s) => s.role === role).reduce((m, s) => Math.max(m, s.skill * (0.6 + s.morale * 0.4)), 0);
-  const tower = best('tower'), ground = best('ground');
+  const auto = (w.flags.autopilot ?? 0) > 0 ? 5 : 0;
+  const tower = Math.max(auto, best('tower')), ground = Math.max(auto, best('ground'));
   const sepMargin = w.policy.separation === 'safe' ? 2800 : w.policy.separation === 'balanced' ? 2100 : 1600;
   const react = (skill: number) => Math.max(1, (6 - skill) * 2.2);
   for (const f of w.flights) {

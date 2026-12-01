@@ -261,6 +261,7 @@ export class Sim {
         return { ok: true };
       }
       case 'eventChoice': return chooseEvent(c, cmd.id, cmd.choice) ? { ok: true } : { ok: false, reason: 'badState' };
+      case 'autopilot': w.flags.autopilot = cmd.on ? 1 : 0; return { ok: true };
       case 'sandbox': {
         if (w.mode !== 'sandbox') return { ok: false, reason: 'locked' };
         if (cmd.infiniteMoney !== undefined) w.sandbox.infiniteMoney = cmd.infiniteMoney;
