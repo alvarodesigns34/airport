@@ -1,0 +1,20 @@
+{
+  "name": "HOLDLINE — Airport Tycoon",
+  "short_name": "Holdline",
+  "description": "Gestiona y haz crecer tu aeropuerto: de aeródromo regional a hub internacional.",
+  "lang": "es",
+  "id": "/airport/",
+  "start_url": "/airport/",
+  "scope": "/airport/",
+  "display": "standalone",
+  "display_override": ["standalone", "fullscreen"],
+  "orientation": "landscape",
+  "background_color": "#0C1116",
+  "theme_color": "#0C1116",
+  "categories": ["games", "simulation"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

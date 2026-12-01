@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>HOLDLINE</title>
+    <meta name="description" content="HOLDLINE — Airport Tycoon para iPad" />
+    <meta name="theme-color" content="#0C1116" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Holdline" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="./icons/apple-touch-icon-152.png" />
+    <link rel="apple-touch-icon" sizes="167x167" href="./icons/apple-touch-icon-167.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+    <style>
+      html,body{margin:0;height:100%;background:#0C1116;color:#E8EEF2;overflow:hidden;font-family:-apple-system,"SF Pro Text",system-ui,"Inter",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+      #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(120% 90% at 50% 110%,#3a2414 0%,#141c23 45%,#0C1116 100%);z-index:50;transition:opacity .5s cubic-bezier(.2,.8,.2,1)}
+      #splash.hide{opacity:0;pointer-events:none}
+      #splash .logo{font-weight:800;letter-spacing:.32em;font-size:44px;padding-left:.32em}
+      #splash .sub{color:#93A4B3;letter-spacing:.22em;font-size:13px;text-transform:uppercase;padding-left:.22em}
+      #splash .bar{width:260px;height:3px;background:#22303b;border-radius:2px;overflow:hidden}
+      #splash .bar i{display:block;height:100%;width:100%;background:#FFB020;transform-origin:0 50%;transform:scaleX(0);transition:transform .25s ease-out}
+      #splash .hl{display:flex;flex-direction:column;gap:5px;width:180px}
+      #splash .hl span{height:4px;background:#FFB020;border-radius:1px}
+      #splash .hl span.d{background:repeating-linear-gradient(90deg,#FFB020 0 18px,transparent 18px 28px)}
+      #splash .status{color:#93A4B3;font-size:13px;min-height:18px}
+      #rotate{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0C1116;z-index:100;text-align:center;padding:24px}
+      #rotate svg{width:96px;height:96px}
+      @media (orientation: portrait){#rotate{display:flex}}
+      #rotate p{margin:0;color:#E8EEF2;font-size:20px;font-weight:600}
+      #rotate small{color:#93A4B3;font-size:15px}
+    </style>
+  </head>
+  <body>
+    <div id="splash">
+      <div class="hl"><span></span><span></span><span class="d"></span></div>
+      <div class="logo">HOLDLINE</div>
+      <div class="sub">Airport Tycoon</div>
+      <div class="bar"><i id="splash-progress"></i></div>
+      <div class="status" id="splash-status"></div>
+    </div>
+    <div id="rotate" aria-live="polite">
+      <svg viewBox="0 0 96 96" fill="none" stroke="#FFB020" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="30" y="14" width="36" height="60" rx="6"/><path d="M70 82c10-4 16-12 16-24"/><path d="M80 54l6 4 4-6"/></svg>
+      <p id="rotate-title">Gira el iPad en horizontal</p>
+      <small id="rotate-sub">HOLDLINE se juega en horizontal</small>
+    </div>
+    <div id="app"></div>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>
