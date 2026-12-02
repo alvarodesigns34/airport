@@ -39,4 +39,5 @@ export interface UiState {
   sandbox: { infiniteMoney: boolean; events: boolean };
   curfew: boolean;
   capacity: { slots: number; used: number; sep: number };
+  streak: number; bestStreak: number;
 }

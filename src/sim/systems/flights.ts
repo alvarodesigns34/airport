@@ -374,6 +374,21 @@ function onDeparted(ctx: Ctx, f: Flight): void {
   w.stats.paxDay += f.boarded; w.stats.paxTotal += f.boarded;
   w.stats.satDay += f.sat * f.boarded; w.stats.satCount += f.boarded;
   w.stats.noiseDay += AIRCRAFT[f.fam].noise * (isNightFlag(ctx) ? 3 : 1);
+  rateRotation(ctx, f);
+}
+
+/** Valoración arcade de la rotación (1–3 estrellas) y rachas de rotaciones perfectas con bonus. */
+function rateRotation(ctx: Ctx, f: Flight): void {
+  const w = ctx.w;
+  const stars = 1 + (f.ga === 0 ? 1 : 0) + ((f.obDelay ?? 99) <= 15 && f.sat >= 60 ? 1 : 0);
+  w.stats.starsDay = (w.stats.starsDay ?? 0) + stars; w.stats.ratedDay = (w.stats.ratedDay ?? 0) + 1;
+  let streak = w.flags.streak ?? 0;
+  if (stars === 3) streak++; else streak = 0;
+  w.flags.streak = streak;
+  w.stats.bestStreak = Math.max(w.stats.bestStreak ?? 0, streak);
+  let bonus = 0;
+  if (stars === 3 && streak >= 2) { bonus = Math.min(streak, 10) * 250 * w.phase; ctx.earn('streak', bonus); }
+  ctx.events.push({ k: 'rating', id: f.id, x: f.x, z: f.z, v: stars, s: `${streak}:${Math.round(bonus)}` });
 }
 function isNightFlag(ctx: Ctx): boolean { return (ctx.w.flags.night ?? 0) > 0; }
 

@@ -152,6 +152,7 @@ export function clearTaxi(ctx: Ctx, f: Flight): Result {
 function offBlock(ctx: Ctx, f: Flight): void {
   const w = ctx.w;
   const delay = Math.max(0, w.t - f.std);
+  f.obDelay = delay;
   const onTime = delay <= 15;
   if (onTime) w.stats.onTimeDay++; else w.stats.lateDay++;
   const c = w.contracts.find((k) => k.id === f.contract);

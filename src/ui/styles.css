@@ -317,3 +317,9 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px;
 .menu-cast .portrait { filter: drop-shadow(0 6px 0 rgba(10,14,40,.6)); animation: talk 3s ease-in-out infinite; }
 .menu-cast .portrait:nth-child(2) { animation-delay: .5s } .menu-cast .portrait:nth-child(3) { animation-delay: 1s }
 .staff-face { flex: none; }
+.coin { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #FFF3B0, #FFC83D 45%, #E09A00); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); pointer-events: none; z-index: 45; }
+.chip.bump { animation: bump .3s var(--pop); }
+@keyframes bump { 40% { transform: scale(1.12) } }
+.chip.streak { background: linear-gradient(180deg, #FF9A3C, #FF5B1F); border-color: #FFD08A; animation: bump .4s var(--pop); }
+.chip.streak .lbl { color: #FFF1DD; } .chip.streak .val { color: #fff; font-size: 22px; }
+.chip.streak .flame { font-size: 24px; animation: talk 1s ease-in-out infinite; }

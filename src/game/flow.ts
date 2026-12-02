@@ -8,7 +8,8 @@ import { logError, soak } from '../platform/diag';
 import { BuildController } from '../input/build';
 import { Input } from '../input/Input';
 import { audio } from '../audio/Audio';
-import { spawnFloat } from '../ui/Overlay';
+import { flyCoins, spawnFloat } from '../ui/Overlay';
+import { say } from '../ui/Advisor';
 import { advisorReact } from '../ui/Advisor';
 import { celebrate } from '../ui/Celebrate';
 import { ui } from '../ui/store';
@@ -176,7 +177,16 @@ function onSimEvents(events: SimEvent[]): void {
   for (const e of events) {
     audio.event(e, g);
     if (demo) continue;
-    if (e.k === 'money' && e.x !== undefined && e.z !== undefined && (e.v ?? 0) >= 50) spawnFloat(e.x, e.z, `+${fmtMoneyShort(e.v!)}`);
+    if (e.k === 'money' && e.x !== undefined && e.z !== undefined && (e.v ?? 0) >= 50) {
+      spawnFloat(e.x, e.z, `+${fmtMoneyShort(e.v!)}`);
+      if ((e.v ?? 0) >= 300) { const [px, py, vis] = g.engine.project(e.x, 10, e.z); if (vis) flyCoins(px, py, Math.min(8, 2 + Math.floor((e.v ?? 0) / 600))); }
+    }
+    if (e.k === 'rating' && e.x !== undefined && e.z !== undefined) {
+      const stars = e.v ?? 1; const [streak, bonus] = (e.s ?? '0:0').split(':').map(Number) as [number, number];
+      spawnFloat(e.x, e.z, `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} ${t(`rate.${stars}`)}`, stars === 3 ? '#FFC83D' : stars === 2 ? '#7fd0ff' : '#AFC0EE', 26);
+      if (bonus > 0) { spawnFloat(e.x, e.z, t('streak.bonus', { n: streak, m: fmtMoneyShort(bonus) }), '#FF8A1F', 42); const [px, py, vis] = g.engine.project(e.x, 30, e.z); if (vis) flyCoins(px, py, 8); }
+      if (streak === 3 || streak === 5 || streak === 10) say('marga', 'wow', t('adv.streak', { n: streak }), 4500);
+    }
     if (e.k === 'objective') { spawnFloat(g.engine.rig.target.x, g.engine.rig.target.z, `★ +${fmtMoneyShort(e.v ?? 0)}`, 'var(--amber)', 30); celebrate(t('cel.objective'), `+${fmtMoneyShort(e.v ?? 0)}`); }
     if (e.k === 'dayReport') { ui.set({ report: e.v ?? 0 }); checkCampaign(); }
     if (e.k === 'phase') { celebrate(t('hud.phase', { p: e.v ?? 2 }), t(`phase.${e.v ?? 2}`), true); ui.set({ report: null }); window.dispatchEvent(new CustomEvent('holdline-phase', { detail: e.v })); checkCampaign(); }

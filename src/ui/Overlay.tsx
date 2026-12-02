@@ -13,6 +13,24 @@ export function spawnFloat(x: number, z: number, text: string, color = 'var(--gr
   if (floats.length > 24) floats.shift();
 }
 
+/** Monedas que vuelan desde un punto de pantalla hasta el contador de caja. */
+export function flyCoins(sx: number, sy: number, n = 5): void {
+  const target = document.querySelector('.chip.money') as HTMLElement | null; if (!target) return;
+  const r = target.getBoundingClientRect(); const tx = r.left + 24, ty = r.top + r.height / 2;
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement('div'); el.className = 'coin';
+    el.style.transform = `translate3d(${sx}px, ${sy}px, 0)`;
+    document.getElementById('app')!.appendChild(el);
+    const delay = i * 55;
+    setTimeout(() => {
+      el.style.transition = `transform .75s cubic-bezier(.5,-0.4,.7,1), opacity .2s ${0.65}s`;
+      el.style.transform = `translate3d(${tx + (Math.random() - 0.5) * 10}px, ${ty}px, 0) scale(.7)`;
+      el.style.opacity = '0';
+    }, 30 + delay);
+    setTimeout(() => { el.remove(); target.classList.remove('bump'); void target.offsetWidth; target.classList.add('bump'); }, 820 + delay);
+  }
+}
+
 /** Etiquetas sobre aeronaves y puestos, números flotantes, ficha arrastrada y menú radial. */
 export function Overlay() {
   const u = useStore(ui);

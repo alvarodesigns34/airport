@@ -44,6 +44,7 @@ export interface Flight {
   wait: string;             // motivo de espera (clave i18n) para UI
   tankered: boolean;
   emergency: '' | 'medical' | 'engine' | 'bird';
+  obDelay?: number;         // retraso en calzos fuera (min)
 }
 
 export interface Contract {
@@ -119,8 +120,9 @@ export interface TerminalState { modules: Record<TerminalModule, number>; checki
 export interface Stats {
   day: number; paxDay: number; paxYesterday: number; movementsDay: number; onTimeDay: number; lateDay: number; goAroundsDay: number;
   paxTotal: number; movementsTotal: number; satDay: number; satCount: number; history: DayReport[]; noiseDay: number; incidentsDay: number;
+  starsDay?: number; ratedDay?: number; bestStreak?: number;
 }
-export interface DayReport { day: number; pax: number; movements: number; onTime: number; income: number; expense: number; sat: number; rep: number; goArounds: number }
+export interface DayReport { day: number; pax: number; movements: number; onTime: number; income: number; expense: number; sat: number; rep: number; goArounds: number; stars?: number }
 
 export interface World {
   version: number;

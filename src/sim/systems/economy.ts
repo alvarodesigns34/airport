@@ -77,10 +77,11 @@ export function closeDay(ctx: Ctx): DayReport {
   updateRival(ctx);
   const inc = Object.values(w.ledgerToday.income).reduce((s, v) => s + v, 0);
   const exp = Object.values(w.ledgerToday.expense).reduce((s, v) => s + v, 0);
-  const report: DayReport = { day: st.day, pax: Math.round(st.paxDay), movements: st.movementsDay, onTime: otp, income: Math.round(inc), expense: Math.round(exp), sat: Math.round(sat), rep: Math.round(w.reputation), goArounds: st.goAroundsDay };
+  const dayStars = st.ratedDay ? Math.max(1, Math.min(3, Math.round((st.starsDay ?? 0) / st.ratedDay))) : 0;
+  const report: DayReport = { day: st.day, pax: Math.round(st.paxDay), movements: st.movementsDay, onTime: otp, income: Math.round(inc), expense: Math.round(exp), sat: Math.round(sat), rep: Math.round(w.reputation), goArounds: st.goAroundsDay, stars: dayStars };
   st.history.push(report); if (st.history.length > 60) st.history.shift();
   st.paxYesterday = st.paxDay;
-  st.day++; st.paxDay = 0; st.movementsDay = 0; st.onTimeDay = 0; st.lateDay = 0; st.goAroundsDay = 0; st.satDay = 0; st.satCount = 0; st.noiseDay = 0; st.incidentsDay = 0;
+  st.day++; st.paxDay = 0; st.movementsDay = 0; st.onTimeDay = 0; st.lateDay = 0; st.goAroundsDay = 0; st.satDay = 0; st.satCount = 0; st.noiseDay = 0; st.incidentsDay = 0; st.starsDay = 0; st.ratedDay = 0;
   w.ledgerToday = { income: {}, expense: {} };
   return report;
 }

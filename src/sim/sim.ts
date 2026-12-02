@@ -372,6 +372,7 @@ export class Sim {
       achievements: [...w.achievements],
       sandbox: { ...w.sandbox },
       curfew: (w.flags.curfew ?? 0) > 0,
+      streak: w.flags.streak ?? 0, bestStreak: w.stats.bestStreak ?? 0,
       capacity: { slots: w.flags.capacity ?? 0, used: w.flags.capUsed ?? 0, sep: slotSeparation(this.ctx) },
     };
   }

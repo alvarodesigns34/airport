@@ -183,6 +183,12 @@ class AudioSystem {
       case 'dayReport': [392, 523].forEach((f, i) => this.tone(f, 0.5, 'sine', 'sfx', 0.08, i * 0.12)); break;
       case 'event': this.tone(440, 0.3, 'sine', 'sfx', 0.08); this.tone(554, 0.3, 'sine', 'sfx', 0.08, 0.15); break;
       case 'liftoff': break;
+      case 'rating': {
+        const stars = e.v ?? 1; const streak = Number((e.s ?? '0').split(':')[0]);
+        const base = 523 * Math.pow(2, Math.min(streak, 8) / 12);
+        for (let i = 0; i < stars; i++) this.tone(base * Math.pow(2, i * 4 / 12), 0.22, 'triangle', 'sfx', 0.1, i * 0.08);
+        break;
+      }
       default: break;
     }
   }

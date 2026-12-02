@@ -29,6 +29,7 @@ export function TopBar({ s }: { s: UiState }) {
       <div class="chip"><IcWind deg={(wx.windFrom * 180 / Math.PI) + 180} /><div><div class="lbl">{t('hud.wind')} · {t('hud.runway')} {s.runway.name}</div><div class="val num">{Math.round(wx.windKt)} kt · {Math.round(wx.temp)}°{front ? ` · ${front}` : ''}{wx.vis < 5000 ? ` · ${t('hud.vis')} ${wx.vis < 1000 ? Math.round(wx.vis) + ' m' : (wx.vis / 1000).toFixed(1) + ' km'}` : ''}</div></div></div>
       {s.t < s.runway.closedUntil && <div class="chip" style={{ borderColor: 'var(--red)' }}><div class="val" style={{ color: 'var(--red)' }}>{t('hud.closed')}</div></div>}
       <div class="spacer" />
+      {s.streak >= 2 && <div class="chip streak" key={s.streak}><svg class="flame" viewBox="0 0 24 24" width="26" height="26"><path d="M12 2c1 4 5 5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z" fill="#FFE14D" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" /></svg><div><div class="lbl">{t('streak.label')}</div><div class="val">x{s.streak}</div></div></div>}
       <div class="chip"><div><div class="lbl">{t('hud.paxDay')}</div><div class="val num"><Ticker value={s.stats.paxDay} fmt={fmtNum} /></div></div></div>
       <div class="chip"><div><div class="lbl">{t('hud.rep')} {Math.round(rep)}</div><div class="repbar"><i style={{ transform: `scaleX(${rep / 100})` }} /></div></div></div>
       <div class={`chip money ${s.money < 0 ? 'neg' : ''}`}><div><div class="lbl">{t('hud.money')}</div><div class="val num"><Ticker value={s.money} fmt={fmtMoneyShort} /></div></div></div>
