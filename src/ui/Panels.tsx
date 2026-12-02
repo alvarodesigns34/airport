@@ -10,6 +10,7 @@ import { cmd, session } from '../game/session';
 import { IcDemolish, IcRedo, IcRotate, IcStand, IcTaxiway, IcTerminal, IcUndo } from './Icons';
 import { Settings } from './Settings';
 import { Portrait, lookFromSeed } from './Characters';
+import { ACHIEVEMENTS } from '../sim/systems/achievements';
 import { ui, useStore, type BuildTool } from './store';
 
 function Panel({ title, children }: { title: string; children: preact.ComponentChildren }) {
@@ -188,6 +189,20 @@ function SpecPanel({ s }: { s: UiState }) {
   })}</Panel>;
 }
 
+function AchievementsPanel({ s }: { s: UiState }) {
+  const got = ACHIEVEMENTS.filter((a) => s.achievements.includes(a.id)).length;
+  const medal = ['#CD7F32', '#C9D1DB', '#FFC83D'];
+  return <Panel title={t('ach.panel')}>
+    <div class="t2" style={{ margin: '2px 4px 10px' }}>{t('ach.progress', { n: got, t: ACHIEVEMENTS.length })}</div>
+    <div class="achgrid">{ACHIEVEMENTS.map((a) => { const on = s.achievements.includes(a.id); return (
+      <div key={a.id} class={`ach ${on ? 'on' : ''}`}>
+        <div class="medal" style={{ background: on ? medal[a.tier - 1] : '#2E3A66' }}>{on ? '★' : '?'}</div>
+        <div class="t1">{t(`ach.${a.id}` as Key)}</div><div class="t2">{t(`achd.${a.id}` as Key)}</div>
+        {a.reward > 0 && <div class="price">+{fmtMoneyShort(a.reward)}</div>}
+      </div>); })}</div>
+  </Panel>;
+}
+
 export function Panels({ s }: { s: UiState }) {
   const u = useStore(ui);
   switch (u.panel) {
@@ -198,6 +213,7 @@ export function Panels({ s }: { s: UiState }) {
     case 'finance': return <FinancePanel s={s} />;
     case 'layers': return <LayersPanel />;
     case 'spec': return <SpecPanel s={s} />;
+    case 'achievements': return <AchievementsPanel s={s} />;
     case 'settings': return <Panel title={t('s.title')}><Settings inGame /></Panel>;
     default: return null;
   }

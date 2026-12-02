@@ -188,6 +188,7 @@ function onSimEvents(events: SimEvent[]): void {
       if (streak === 3 || streak === 5 || streak === 10) say('marga', 'wow', t('adv.streak', { n: streak }), 4500);
     }
     if (e.k === 'objective') { spawnFloat(g.engine.rig.target.x, g.engine.rig.target.z, `★ +${fmtMoneyShort(e.v ?? 0)}`, 'var(--amber)', 30); celebrate(t('cel.objective'), `+${fmtMoneyShort(e.v ?? 0)}`); }
+    if (e.k === 'achievement' && e.s) { celebrate(t(`ach.${e.s}`), `${t('ach.unlocked')} · ${t(`achd.${e.s}`)}`); }
     if (e.k === 'dayReport') { ui.set({ report: e.v ?? 0 }); checkCampaign(); }
     if (e.k === 'phase') { celebrate(t('hud.phase', { p: e.v ?? 2 }), t(`phase.${e.v ?? 2}`), true); ui.set({ report: null }); window.dispatchEvent(new CustomEvent('holdline-phase', { detail: e.v })); checkCampaign(); }
     if (e.k === 'touchdown') g.engine.rig.shake = Math.min(0.6, (e.v ?? 20) / 200) * (g.engine.rig.distance < 300 ? 1 : 0);

@@ -4,7 +4,7 @@ import { AIRLINE_BY_ID } from '../sim/data/airlines';
 import type { UiFlight, UiState } from '../sim/uistate';
 import { cmd, session } from '../game/session';
 import { startDrag } from '../input/drag';
-import { IcAirline, IcBuild, IcFinance, IcLayers, IcPause, IcSettings, IcSpec, IcStaff, IcTerminal, IcWind } from './Icons';
+import { IcAirline, IcMedal, IcBuild, IcFinance, IcLayers, IcPause, IcSettings, IcSpec, IcStaff, IcTerminal, IcWind } from './Icons';
 import { ui, useStore, type Panel } from './store';
 
 export function useSim(): UiState | null {
@@ -114,6 +114,7 @@ export function Rail({ s }: { s: UiState }) {
     ['finance', 'p.finance', IcFinance, false], ['layers', 'p.layers', IcLayers, false],
   ];
   if (s.phase >= 3) items.push(['spec', 'p.spec', IcSpec, !s.spec.primary]);
+  items.push(['achievements', 'ach.panel', IcMedal, false]);
   items.push(['settings', 's.title', IcSettings, false]);
   const open = (p: Panel) => {
     const next = u.panel === p ? null : p;

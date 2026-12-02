@@ -339,3 +339,8 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px;
 .buildbar { width: 680px; max-width: calc(100vw - 200px); }
 .buildbar .hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: none; }
 .buildbar .cost { white-space: nowrap; }
+.achgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ach { background: var(--surface); border: 2px solid var(--line); border-radius: 16px; padding: 10px; text-align: center; opacity: .55; }
+.ach.on { opacity: 1; border-color: var(--yellow); box-shadow: 0 4px 0 rgba(10,14,40,.55); }
+.ach .medal { width: 46px; height: 46px; border-radius: 50%; margin: 2px auto 6px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; color: #fff; border: 3px solid #fff; box-shadow: 0 3px 0 rgba(0,0,0,.3); }
+.ach .t1 { font-weight: 900; font-size: 14px; } .ach .t2 { font-size: 12px; }

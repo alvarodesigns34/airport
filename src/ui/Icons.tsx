@@ -19,3 +19,4 @@ export const IcCheck = P('M4 12l5 5L20 6');
 export const IcClose = P('M6 6l12 12M18 6L6 18');
 export const IcPause = () => <svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>;
 export const IcWind = ({ deg }: { deg: number }) => <svg class="wind" viewBox="0 0 24 24" style={{ transform: `rotate(${deg}deg)` }}><path d="M12 3v16M7 14l5 6 5-6" fill="none" stroke="#5cc8e6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>;
+export const IcMedal = P('M8 2l4 7 4-7M12 22a6 6 0 100-12 6 6 0 000 12zM12 13.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z');

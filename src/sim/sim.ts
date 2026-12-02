@@ -10,6 +10,7 @@ import { migrate } from './migrations';
 import { A_STRIDE, P_STRIDE, V_STRIDE, type Command } from './protocol';
 import { activeDir } from './runway';
 import { Agents } from './systems/agents';
+import { checkAchievements } from './systems/achievements';
 import { assignStand, clearLanding, clearTakeoff, clearTaxi, opsCheck, landingOccupancy, runDelegation, runwayFreeIn, standAvailable, type Result } from './systems/atc';
 import { closeDay, dailyUpkeep, repayLoan, takeLoan } from './systems/economy';
 import { checkDiversions, chooseEvent, dailyEvents, divertFlight, tickEvents } from './systems/events';
@@ -164,6 +165,7 @@ export class Sim {
     if (w.tick % 50 === 0) ensureFleet(c);
     tickEvents(c);
     if (w.tick % 10 === 0) { checkDiversions(c); refreshObjectives(c); }
+    if (w.tick % 40 === 0) checkAchievements(c);
     this.agents.update(c);
     // Limpieza de vuelos terminados
     if (w.tick % 20 === 0) w.flights = w.flights.filter((f) => !(f.state === 'done' || ((f.state === 'diverted' || f.state === 'cancelled') && w.t - f.st > 30)));

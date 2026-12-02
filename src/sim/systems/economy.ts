@@ -44,7 +44,7 @@ export function closeDay(ctx: Ctx): DayReport {
   // Reputación: media móvil de satisfacción, puntualidad, incidentes y ruido.
   const noisePen = Math.max(0, st.noiseDay - 120) * 0.02 * SCENARIOS[w.scenario].noiseSensitivity;
   const target = clamp(sat * 0.55 + otp * 100 * 0.35 + 10 - st.goAroundsDay * 0.8 - st.incidentsDay * 3 - noisePen, 0, 100);
-  w.reputation = clamp(w.reputation + (target - w.reputation) * 0.25, 0, 100);
+  w.reputation = clamp(w.reputation + (target + (w.achievements.includes('perk_rep') ? 3 : 0) - w.reputation) * 0.25, 0, 100);
 
   // Aerolíneas descontentas avisan y se van.
   for (const a of w.airlines) {
@@ -109,7 +109,7 @@ export function takeLoan(ctx: Ctx, size: 0 | 1 | 2): boolean {
   const w = ctx.w;
   const amount = [250000, 1000000, 4000000][size]!;
   if (w.loans.length >= 3) return false;
-  const rate = [0.06, 0.08, 0.1][size]! + Math.max(0, 50 - w.reputation) * 0.001;
+  const rate = ([0.06, 0.08, 0.1][size]! + Math.max(0, 50 - w.reputation) * 0.001) * (w.achievements.includes('perk_loan') ? 0.6 : 1);
   w.loans.push({ id: (w.flags.nextLoan = (w.flags.nextLoan ?? 0) + 1), amount, rate, daysLeft: [20, 45, 90][size]! });
   w.money += amount;
   return true;

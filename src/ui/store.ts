@@ -23,7 +23,7 @@ export function useExternal<T>(subscribe: (fn: (v: T) => void) => () => void, in
 
 export type Mode = 'play' | 'build';
 export type BuildTool = { kind: 'taxiway' } | { kind: 'stand'; size: 1 | 2 | 3 | 4 } | { kind: 'building'; building: string } | { kind: 'demolish' } | null;
-export type Panel = null | 'build' | 'terminal' | 'airlines' | 'staff' | 'finance' | 'layers' | 'settings' | 'spec';
+export type Panel = null | 'build' | 'terminal' | 'airlines' | 'staff' | 'finance' | 'layers' | 'settings' | 'spec' | 'achievements';
 export type Screen = 'loading' | 'menu' | 'game';
 
 export interface UiLocal {
