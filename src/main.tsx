@@ -48,5 +48,10 @@ const progress = (p: number) => { const el = document.getElementById('splash-pro
 ui.subscribe((s) => progress(s.loadPct));
 
 if (params.get('shot') && REFERENCE_SHOTS[params.get('shot')!]) void shotMode();
-else boot(canvas, params).then(() => { (window as unknown as { __game: unknown }).__game = session.game; document.body.dataset.ready = '1'; }).catch((err: unknown) => { logError('boot', String((err as Error)?.stack ?? err)); console.error(err); });
+else boot(canvas, params).then(() => {
+  (window as unknown as { __game: unknown }).__game = session.game;
+  // Herramientas de captura: escala interna fija (?scale=1) para imágenes nítidas con render por software.
+  if (params.get('scale') && session.game) { session.game.engine.fixedScale = Number(params.get('scale')); session.game.engine.resize(); }
+  document.body.dataset.ready = '1';
+}).catch((err: unknown) => { logError('boot', String((err as Error)?.stack ?? err)); console.error(err); });
 void registerServiceWorker();

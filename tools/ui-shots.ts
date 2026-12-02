@@ -10,7 +10,7 @@ const page = await ctx.newPage();
 const logs: string[] = [];
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(`${m.type()}: ${m.text().slice(0, 300)}`); });
 page.on('pageerror', (e) => logs.push(`pageerror: ${e.message}`));
-await page.goto(`${url}?preset=saver&backend=${arg('backend', 'webgl2')}`);
+await page.goto(`${url}?preset=saver&scale=${arg('scale', '1')}&backend=${arg('backend', 'webgl2')}`);
 await page.waitForSelector('body[data-ready="1"]', { state: 'attached', timeout: 300000 });
 await page.waitForTimeout(4000);
 await page.screenshot({ path: `${out}/ui-menu.png` });

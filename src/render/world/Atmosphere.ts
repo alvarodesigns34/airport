@@ -99,7 +99,8 @@ export class Atmosphere {
     u.grey.value = overcast * 0.55 * (1 - this.nightFactor * 0.7);
     // Luz principal: sol de día, luna fría de noche
     const lightDir = e > -4 ? this.sunDir.clone() : this.sunDir.clone().multiplyScalar(-1).setY(Math.max(0.45, -this.sunDir.y));
-    if (lightDir.y < 0.12) lightDir.y = 0.12;
+    // Estilo juego: el sol de sombras nunca baja de ~23° (sin rayas kilométricas al amanecer/atardecer).
+    if (lightDir.y < 0.42) lightDir.y = 0.42;
     lightDir.normalize();
     this.sun.color.copy(a.sun).lerp(b.sun, t);
     this.sun.intensity = lerp(a.sunI, b.sunI, t) * (1 - overcast * 0.55) + st.lightning * 6;
