@@ -7,7 +7,7 @@
 - Bloqueo externo: activar GitHub Pages (Settings → Pages → Source: GitHub Actions).
 
 ## Siguiente tarea concreta
-- Fusión a `main` con tag `v0.1.0` (Pages requiere que el dueño lo active) y pulido visual adicional.
+- Que el dueño active Pages (Settings → Pages → Source: GitHub Actions) y relance el workflow «Deploy»; crear el tag `v0.1.0` sobre `main` (este entorno rechaza subir tags). Después, más pulido visual.
 
 ## Sin verificar en dispositivo (iPad físico)
 - Todo lo relativo a rendimiento real en A16, Safari iPadOS 26, instalación en pantalla de inicio, Wake Lock y audio en iOS.
@@ -52,3 +52,5 @@
   | Isla | 160 | 3 | 1 447 | 110 min | 0 |
   | Valle | 120 | 3 | 1 565 | 110 min | 0 |
   El bot no es un jugador óptimo: no demuestra que la meta de fase 5 de Bahía (7 000 pax/día) sea alcanzable por él; la fase 5 sí está verificada en modo libre (`tests/phase5.test.ts`).
+- Hito: fusionado a `main` (f3bb064). El workflow de despliegue compila bien, pero falla en `configure-pages` porque Pages no está activado («Create Pages site failed: Resource not accessible by integration»). El tag `v0.1.0` no se pudo subir: el proxy de este entorno corta el push de tags y prohíbe crearlos por la API.
+- Reverificado tras los cambios de simulación: `npm run check` 15/15, e2e 10/10 (Chromium + WebKit), `npm run pwa` todo OK, `npm run perf` dentro de presupuesto (mismas cifras).
