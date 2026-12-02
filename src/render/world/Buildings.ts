@@ -1,6 +1,7 @@
 import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, Euler, type Texture } from 'three';
-import { MeshStandardNodeMaterial } from 'three/webgpu';
-import { attribute, float, mix, positionWorld, smoothstep, texture, uniform, uv, vec3, abs, select, normalWorld } from 'three/tsl';
+import type { MeshToonNodeMaterial } from 'three/webgpu';
+import { toonMat } from '../materials/toon';
+import { attribute, float, mix, positionWorld, smoothstep, texture, uniform, uv, vec3, abs, normalWorld } from 'three/tsl';
 import { BUILDINGS } from '../../sim/data/buildings';
 import type { BuildingL, Layout } from '../../sim/layout';
 import { heightAt, isWater, type TerrainKind } from '../../sim/terrain';
@@ -9,7 +10,7 @@ import { GeoBuilder } from '../procedural/geom';
 import { canvasTexture, getNoiseTexture } from '../procedural/textures';
 
 type RGB = [number, number, number];
-const CONCRETE: RGB = [0.52, 0.5, 0.46], LIGHT: RGB = [0.72, 0.7, 0.66], DARK: RGB = [0.16, 0.16, 0.17], COPPER: RGB = [0.45, 0.22, 0.1], RED: RGB = [0.55, 0.06, 0.04], WHITE: RGB = [0.85, 0.85, 0.83], ROOF: RGB = [0.58, 0.6, 0.62], TANK: RGB = [0.82, 0.82, 0.8], ORANGE: RGB = [0.75, 0.32, 0.06];
+const CONCRETE: RGB = [0.815, 0.776, 0.701], LIGHT: RGB = [0.905, 0.88, 0.823], DARK: RGB = [0.044, 0.054, 0.093], COPPER: RGB = [1.0, 0.195, 0.1], RED: RGB = [1.0, 0.105, 0.105], WHITE: RGB = [0.93, 0.93, 0.888], ROOF: RGB = [0.723, 0.768, 0.823], TANK: RGB = [1.0, 1.0, 1.0], ORANGE: RGB = [1.0, 0.254, 0.014];
 
 /** Rotación local → mundo de un edificio. */
 function place(b: BuildingL) {
@@ -22,30 +23,26 @@ export class Buildings {
   interior = new Group();
   roofs = new Group();
   night = uniform(0); snow = uniform(0); wet = uniform(0); cut = uniform(0);
-  private matSolid: MeshStandardNodeMaterial;
-  private matGlass: MeshStandardNodeMaterial;
-  private matMetal: MeshStandardNodeMaterial;
-  private matSign: MeshStandardNodeMaterial | null = null;
+  private matSolid: MeshToonNodeMaterial;
+  private matGlass: MeshToonNodeMaterial;
+  private matMetal: MeshToonNodeMaterial;
+  private matSign: MeshToonNodeMaterial | null = null;
   scenery = new Group();
   constructor(private terrain: TerrainKind, private airportName: string) {
     const noise = getNoiseTexture();
     const n = texture(noise, positionWorld.xz.mul(1 / 9)).b;
     const snowTop = this.snow.mul(smoothstep(0.6, 0.9, normalWorld.y));
-    this.matSolid = new MeshStandardNodeMaterial();
+    this.matSolid = toonMat();
     this.matSolid.colorNode = mix(attribute('color', 'vec3').mul(n.mul(0.15).add(0.9)), vec3(0.85, 0.87, 0.9), snowTop);
-    this.matSolid.roughnessNode = mix(float(0.85), float(0.4), this.wet);
     // Vidrio: muro cortina con montantes; de noche se ilumina el interior.
-    this.matGlass = new MeshStandardNodeMaterial();
+    this.matGlass = toonMat();
     const u = uv();
     const mull = smoothstep(0.44, 0.48, abs(u.x.div(3).fract().sub(0.5))).max(smoothstep(0.42, 0.47, abs(u.y.div(3.8).fract().sub(0.5))));
     const lit = smoothstep(0.35, 0.65, texture(noise, u.mul(vec3(0.05, 0.13, 0).xy)).a);
-    this.matGlass.colorNode = mix(vec3(0.05, 0.08, 0.1), vec3(0.18, 0.19, 0.2), mull);
-    this.matGlass.roughnessNode = select(mull.greaterThan(0.5), float(0.5), float(0.06));
-    this.matGlass.metalnessNode = float(0.2);
+    this.matGlass.colorNode = mix(vec3(0.159, 0.651, 0.745), vec3(0.905, 0.88, 0.823), mull);
     this.matGlass.emissiveNode = vec3(1.0, 0.82, 0.58).mul(this.night).mul(float(1).sub(mull)).mul(lit.mul(0.9).add(0.25)).mul(1.2);
-    this.matMetal = new MeshStandardNodeMaterial();
+    this.matMetal = toonMat();
     this.matMetal.colorNode = mix(attribute('color', 'vec3'), vec3(0.85, 0.87, 0.9), snowTop);
-    this.matMetal.roughnessNode = float(0.42); this.matMetal.metalnessNode = float(0.55);
   }
 
   rebuild(layout: Layout): void {
@@ -59,7 +56,7 @@ export class Buildings {
       metal.cylinder(x, 0, z, 0.35, 20, 6, [0.55, 0.56, 0.58]);
       metal.box(x, 20, z, 3.2, 0.9, 1.0, st.heading, [0.25, 0.26, 0.28]);
     }
-    const add = (gb: GeoBuilder, mat: MeshStandardNodeMaterial, key: string, grp: Group, shadow = true) => {
+    const add = (gb: GeoBuilder, mat: MeshToonNodeMaterial, key: string, grp: Group, shadow = true) => {
       if (gb.empty) return; const g = gb.build(); ledger.geometry(key, g);
       const m = new Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; grp.add(m);
     };
@@ -68,13 +65,13 @@ export class Buildings {
     if (!sign.empty) { const g = sign.build(); ledger.geometry('bld-sign', g); this.group.add(new Mesh(g, this.signMaterial())); }
   }
 
-  private signMaterial(): MeshStandardNodeMaterial {
+  private signMaterial(): MeshToonNodeMaterial {
     if (this.matSign) return this.matSign;
     const tex: Texture = canvasTexture('sign', 1024, 128, (c) => {
       c.clearRect(0, 0, 1024, 128); c.fillStyle = '#ffffff'; c.font = 'bold 84px "DejaVu Sans", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(this.airportName.toUpperCase(), 512, 66);
     });
-    const m = new MeshStandardNodeMaterial();
+    const m = toonMat();
     const t = texture(tex, uv());
     m.colorNode = vec3(0.92, 0.92, 0.9); m.opacityNode = t.a; m.transparent = true;
     m.emissiveNode = vec3(1, 0.95, 0.85).mul(t.a).mul(this.night.mul(2.5).add(0.05));
@@ -96,7 +93,7 @@ export class Buildings {
         for (const sx of [-1, 1]) { [x, z] = at(sx * (w / 2 - 1), 0); solid.box(x, 0.8, z, 2, h - 0.8, d, r, CONCRETE); }
         for (let k = -3; k <= 3; k++) { for (const sz of [-1, 1]) { [x, z] = at(k * w / 7, sz * (d / 2 - 0.2)); solid.box(x, 0.8, z, 0.6, h - 2.4, 0.7, r, DARK); } }
         // Cubierta en bóveda de chapa clara con gran voladizo (oculta en vista de corte)
-        [x, z] = at(0, 0); roof.vault(x, h - 1.4, z, w + 6, d + 12, 4.5, r, [0.72, 0.73, 0.74], 14);
+        [x, z] = at(0, 0); roof.vault(x, h - 1.4, z, w + 6, d + 12, 4.5, r, [1.0, 0.195, 0.1], 14);
         roof.box(x, h - 1.9, z, w + 6, 0.5, d + 12, r, [0.3, 0.31, 0.33]);
         // Lucernario longitudinal y maquinaria
         roof.box(x, h + 2.6, z, w * 0.75, 0.6, 2.6, r, [0.16, 0.22, 0.27]);
@@ -190,7 +187,15 @@ export class Buildings {
     const palm = kind === 'desert' || kind === 'island';
     tree.cylinder(0, 0, 0, palm ? 0.25 : 0.35, palm ? 7 : 2.5, 6, [0.22, 0.16, 0.1], false);
     if (palm) { for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; tree.box(Math.cos(a) * 1.8, 6.8, Math.sin(a) * 1.8, 4, 0.2, 0.9, a, [0.14, 0.26, 0.08]); } }
-    else { for (let k = 0; k < 3; k++) tree.cylinder(0, 2 + k * 2.4, 0, 3.2 - k * 0.9, 3, 7, [0.07 + k * 0.01, 0.15 + k * 0.02, 0.06], true); }
+    else {
+      // Árbol de juguete: copa de esferas facetadas
+      const puff = (cx: number, cy: number, cz: number, r: number, col: [number, number, number]) => {
+        const seg = 7; const rings = 5; const base = tree.pos.length / 3;
+        for (let i = 0; i <= rings; i++) { const ph = (i / rings) * Math.PI; for (let j = 0; j <= seg; j++) { const th = (j / seg) * Math.PI * 2; const nx = Math.sin(ph) * Math.cos(th), ny = Math.cos(ph), nz = Math.sin(ph) * Math.sin(th); tree.vertex(cx + nx * r, cy + ny * r, cz + nz * r, nx, ny, nz, 0, 0, ...col); } }
+        for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { const a = base + i * (seg + 1) + j, b = a + seg + 1; tree.quad(a, b, b + 1, a + 1); }
+      };
+      puff(0, 4.6, 0, 2.6, [0.16, 0.42, 0.12]); puff(1.2, 5.8, 0.4, 1.8, [0.22, 0.5, 0.15]); puff(-1.1, 5.4, -0.5, 1.7, [0.19, 0.46, 0.13]);
+    }
     const tg = tree.build(); ledger.geometry('trees', tg);
     const count = kind === 'desert' ? 600 : 3000;
     const im = new InstancedMesh(tg, this.matSolid, count);

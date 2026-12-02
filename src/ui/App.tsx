@@ -4,6 +4,8 @@ import { onSettings } from '../platform/settings';
 import { Diag } from './Diag';
 import { Objectives, Rail, SelectionCard, Strips, TimeControls, Toasts, TopBar, useSim } from './Hud';
 import { Menu } from './Menu';
+import { Advisor } from './Advisor';
+import { Celebrate } from './Celebrate';
 import { DayReport, EventModal, PhaseCelebration, Subtitles, UpdateBanner } from './Modals';
 import { Overlay } from './Overlay';
 import { BuildBar, Panels } from './Panels';
@@ -29,8 +31,10 @@ export function App() {
       <SelectionCard s={s} />
       <BuildBar s={s} />
       <TimeControls />
+      <Advisor s={s} />
       <Toasts />
       <Subtitles />
+      <Celebrate />
       <DayReport s={s} />
       <EventModal s={s} />
       <PhaseCelebration />

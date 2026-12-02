@@ -1,5 +1,6 @@
 import { Group, Mesh, type Texture } from 'three';
-import { MeshStandardNodeMaterial } from 'three/webgpu';
+import type { MeshToonNodeMaterial } from 'three/webgpu';
+import { toonMat } from '../materials/toon';
 import { attribute, float, mix, positionWorld, texture, uniform, uv, vec3, smoothstep } from 'three/tsl';
 import { buildGraph } from '../../sim/ground/graph';
 import { buildSmoothPath } from '../../sim/ground/path';
@@ -10,7 +11,7 @@ import { GeoBuilder } from '../procedural/geom';
 import { canvasTexture, getNoiseTexture } from '../procedural/textures';
 
 const Y = { twy: 0.06, apron: 0.05, junction: 0.07, rwy: 0.09, mark: 0.12, text: 0.13 };
-const YELLOW: [number, number, number] = [0.85, 0.62, 0.06];
+const YELLOW: [number, number, number] = [1.0, 0.658, 0.044];
 const WHITE: [number, number, number] = [0.92, 0.92, 0.9];
 const RED: [number, number, number] = [0.75, 0.12, 0.08];
 
@@ -22,9 +23,9 @@ function runwayTexture(r: RunwayL, seed: number): { tex: Texture; len: number; w
   const W = Math.round(len * pxPerM), H = Math.round(width * pyPerM);
   const tex = canvasTexture(`runway-${r.id}-${Math.round(len)}`, W, H, (c) => {
     const X = (m: number) => m * pxPerM, Yp = (m: number) => (m + width / 2) * pyPerM; // y en metros desde el eje
-    c.fillStyle = '#3d3e3f'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#4A5160'; c.fillRect(0, 0, W, H);
     // Márgenes (shoulders) algo más claros
-    c.fillStyle = '#4a4a48'; c.fillRect(0, 0, W, Yp(-r.width / 2)); c.fillRect(0, Yp(r.width / 2), W, H - Yp(r.width / 2));
+    c.fillStyle = '#5F6676'; c.fillRect(0, 0, W, Yp(-r.width / 2)); c.fillRect(0, Yp(r.width / 2), W, H - Yp(r.width / 2));
     // Variación por losas y parches
     let s = seed;
     const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
@@ -36,7 +37,7 @@ function runwayTexture(r: RunwayL, seed: number): { tex: Texture; len: number; w
       const ym = (rnd() - 0.5) * 9;
       c.beginPath(); c.moveTo(X(xm), Yp(ym)); c.lineTo(X(xm + (end === 0 ? 1 : -1) * (20 + rnd() * 60)), Yp(ym + (rnd() - 0.5) * 1.5)); c.stroke();
     }
-    c.fillStyle = '#e9e9e4';
+    c.fillStyle = '#FFFFFF';
     // Bordes
     c.fillRect(0, Yp(-r.width / 2), W, 0.9 * pyPerM); c.fillRect(0, Yp(r.width / 2 - 0.9), W, 0.9 * pyPerM);
     // Eje discontinuo 30/20
@@ -79,11 +80,11 @@ function getNumberAtlas(): Texture {
 export class Surfaces {
   group = new Group();
   wet = uniform(0); snow = uniform(0);
-  private asphaltMat: MeshStandardNodeMaterial;
-  private concreteMat: MeshStandardNodeMaterial;
-  private markMat: MeshStandardNodeMaterial;
-  private textMat: MeshStandardNodeMaterial;
-  private rwyMats = new Map<number, MeshStandardNodeMaterial>();
+  private asphaltMat: MeshToonNodeMaterial;
+  private concreteMat: MeshToonNodeMaterial;
+  private markMat: MeshToonNodeMaterial;
+  private textMat: MeshToonNodeMaterial;
+  private rwyMats = new Map<number, MeshToonNodeMaterial>();
   road: Array<[number, number]> = [];
 
   constructor() {
@@ -91,21 +92,18 @@ export class Surfaces {
     const n1 = texture(noise, positionWorld.xz.mul(1 / 40)).g, n2 = texture(noise, positionWorld.xz.mul(1 / 6)).b;
     const wetDark = float(1).sub(this.wet.mul(0.35));
     const snowMix = (base: Parameters<typeof mix>[0]) => mix(base, vec3(0.8, 0.82, 0.86), this.snow.mul(smoothstep(0.35, 0.65, n1.add(this.snow.mul(0.6)))));
-    this.asphaltMat = new MeshStandardNodeMaterial();
-    this.asphaltMat.colorNode = snowMix(vec3(0.07, 0.072, 0.075).mul(n1.mul(0.35).add(0.82)).mul(n2.mul(0.25).add(0.88)).mul(wetDark));
-    this.asphaltMat.roughnessNode = mix(float(0.88), float(0.18), this.wet);
+    this.asphaltMat = toonMat();
+    this.asphaltMat.colorNode = snowMix(vec3(0.262, 0.275, 0.319).mul(n1.mul(0.35).add(0.82)).mul(n2.mul(0.25).add(0.88)).mul(wetDark));
     this.asphaltMat.polygonOffset = true; this.asphaltMat.polygonOffsetFactor = -1; this.asphaltMat.polygonOffsetUnits = -2;
-    this.concreteMat = new MeshStandardNodeMaterial();
+    this.concreteMat = toonMat();
     // Losas de hormigón con juntas cada 5 m
     const joints = smoothstep(0.47, 0.495, positionWorld.x.div(5).fract().sub(0.5).abs()).max(smoothstep(0.47, 0.495, positionWorld.z.div(5).fract().sub(0.5).abs()));
-    this.concreteMat.colorNode = snowMix(vec3(0.33, 0.325, 0.31).mul(n1.mul(0.25).add(0.85)).mul(n2.mul(0.15).add(0.92)).mul(float(1).sub(joints.mul(0.35))).mul(wetDark));
-    this.concreteMat.roughnessNode = mix(float(0.82), float(0.22), this.wet);
+    this.concreteMat.colorNode = snowMix(vec3(0.479, 0.503, 0.565).mul(n1.mul(0.25).add(0.85)).mul(n2.mul(0.15).add(0.92)).mul(float(1).sub(joints.mul(0.35))).mul(wetDark));
     this.concreteMat.polygonOffset = true; this.concreteMat.polygonOffsetFactor = -1; this.concreteMat.polygonOffsetUnits = -1;
-    this.markMat = new MeshStandardNodeMaterial();
+    this.markMat = toonMat();
     this.markMat.colorNode = attribute('color', 'vec3').mul(n2.mul(0.2).add(0.85)).mul(wetDark).mul(float(1).sub(this.snow.mul(0.7)));
-    this.markMat.roughnessNode = mix(float(0.6), float(0.2), this.wet);
     this.markMat.polygonOffset = true; this.markMat.polygonOffsetFactor = -3; this.markMat.polygonOffsetUnits = -4;
-    this.textMat = new MeshStandardNodeMaterial();
+    this.textMat = toonMat();
     const t = texture(getNumberAtlas(), uv());
     this.textMat.colorNode = vec3(...YELLOW).mul(wetDark);
     this.textMat.opacityNode = t.a.mul(float(1).sub(this.snow.mul(0.7)));
@@ -113,16 +111,14 @@ export class Surfaces {
     this.textMat.polygonOffset = true; this.textMat.polygonOffsetFactor = -4; this.textMat.polygonOffsetUnits = -5;
   }
 
-  private runwayMaterial(r: RunwayL, tex: Texture): MeshStandardNodeMaterial {
+  private runwayMaterial(r: RunwayL, tex: Texture): MeshToonNodeMaterial {
     let m = this.rwyMats.get(r.id);
-    if (!m) { m = new MeshStandardNodeMaterial(); this.rwyMats.set(r.id, m); }
+    if (!m) { m = toonMat(); this.rwyMats.set(r.id, m); }
     const noise = getNoiseTexture();
     const n = texture(noise, positionWorld.xz.mul(1 / 7)).b, n2 = texture(noise, positionWorld.xz.mul(1 / 60)).g;
     const base = texture(tex, uv()).rgb;
-    const paint = smoothstep(0.35, 0.6, base.r);
     const col = base.mul(n.mul(0.22).add(0.86)).mul(n2.mul(0.2).add(0.9)).mul(float(1).sub(this.wet.mul(0.35)));
     m.colorNode = mix(col, vec3(0.8, 0.82, 0.86), this.snow.mul(smoothstep(0.3, 0.7, n2.add(this.snow.mul(0.5)))));
-    m.roughnessNode = mix(mix(float(0.86), float(0.65), paint), float(0.15), this.wet);
     m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -3;
     m.needsUpdate = true;
     return m;
@@ -224,7 +220,7 @@ export class Surfaces {
     // Carretera de acceso (lado tierra) con línea central discontinua
     for (let i = 0; i + 1 < this.road.length; i++) { const [ax, az] = this.road[i]!, [bx, bz] = this.road[i + 1]!; tw.strip(ax, az, bx, bz, 9, Y.twy * 0.5); tw.disc(bx, bz, 4.5, Y.twy * 0.5, 12); }
     mk.ribbon(this.road, 0.15, Y.mark, WHITE, 3, 6);
-    const add = (b: GeoBuilder, mat: MeshStandardNodeMaterial, key: string) => {
+    const add = (b: GeoBuilder, mat: MeshToonNodeMaterial, key: string) => {
       if (b.empty) return; const geo = b.build(); ledger.geometry(key, geo);
       const m = new Mesh(geo, mat); m.receiveShadow = true; m.renderOrder = 1; this.group.add(m);
     };

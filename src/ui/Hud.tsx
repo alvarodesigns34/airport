@@ -153,7 +153,7 @@ export function Objectives({ s }: { s: UiState }) {
   if (u.mode === 'build' && u.tool) return null;
   return (
     <div class={`objectives ${collapsed ? 'collapsed' : ''}`} onClick={() => setCollapsed(!collapsed)}>
-      {tut && <div class="obj-now"><span class="k">{t('obj.short')}</span><span class="txt">{t(`obj.${tut.id}` as Key)}</span></div>}
+      {tut && collapsed && <div class="obj-now"><span class="k">{t('obj.short')}</span><span class="txt">{t(`obj.${tut.id}` as Key)}</span></div>}
       {!tut && collapsed && <div class="obj-now"><span class="k">{t('obj.title')}</span></div>}
       {!collapsed && <>
         {phase.length > 0 && <div class="sec" style={{ margin: '8px 0 0' }}>{t('obj.phase', { p: s.phase + 1 })}</div>}

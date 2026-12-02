@@ -72,7 +72,7 @@ export function refreshObjectives(ctx: Ctx): void {
   }
   for (const d of PHASE_REQ[w.phase] ?? []) {
     const v = d.value(w), t = d.target(w);
-    list.push({ id: d.id, kind: 'phase', done: v >= t, progress: Math.min(v, t), target: t, reward: 0 });
+    list.push({ id: d.id, kind: 'phase', done: v >= t, progress: v, target: t, reward: 0 });
   }
   const di = w.flags.dailyObj ?? 0; const dd = DAILY[di % DAILY.length]!;
   const dv = dd.value(w), dt = dd.target(w);

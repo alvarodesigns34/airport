@@ -1,5 +1,6 @@
 import { Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D, Quaternion, Vector3, type BufferGeometry } from 'three';
-import { MeshStandardNodeMaterial } from 'three/webgpu';
+import type { MeshToonNodeMaterial } from 'three/webgpu';
+import { toonMat } from '../materials/toon';
 import { attribute, float, instanceIndex, positionLocal, sin, time, uniform, vec3, hash, select } from 'three/tsl';
 import { lerpAngle } from '../../core/math';
 import { P_STRIDE, V_STRIDE } from '../../sim/protocol';
@@ -40,13 +41,12 @@ export class GroundLife {
   private meshes = new Map<string, InstancedMesh>();
   private people: InstancedMesh;
   private carPhase = Array.from({ length: 24 }, (_, i) => i / 24);
-  private mat: MeshStandardNodeMaterial;
+  private mat: MeshToonNodeMaterial;
   wet = uniform(0);
 
   constructor(private road: Array<[number, number]>) {
-    this.mat = new MeshStandardNodeMaterial();
+    this.mat = toonMat();
     this.mat.colorNode = attribute('color', 'vec3');
-    this.mat.roughnessNode = float(0.55); this.mat.metalnessNode = float(0.15);
     const cap: Record<string, number> = { fuel: 16, tug: 24, stairs: 48, tractor: 48, cart: 96, catering: 24, gpu: 48, car: 40 };
     for (const k of Object.keys(cap) as Array<Parameters<typeof vehicleGeo>[0]>) {
       const g = vehicleGeo(k); ledger.geometry(`veh-${k}`, g);
@@ -62,14 +62,13 @@ export class GroundLife {
     const shirt = new Float32Array(1200 * 3);
     for (let i = 0; i < 1200; i++) { const h = (i * 0.61803) % 1; const c = [[0.12, 0.2, 0.42], [0.5, 0.08, 0.08], [0.85, 0.85, 0.82], [0.1, 0.1, 0.1], [0.3, 0.4, 0.2], [0.55, 0.45, 0.25], [0.2, 0.45, 0.6]][Math.floor(h * 7)]!; shirt.set(c, i * 3); }
     pg.setAttribute('iShirt', new InstancedBufferAttribute(shirt, 3));
-    const pm = new MeshStandardNodeMaterial();
+    const pm = toonMat();
     const leg = positionLocal.y.lessThan(0.85);
     const phase = hash(instanceIndex).mul(6.28);
     const swing = sin(time.mul(9).add(phase)).mul(0.22).mul(select(positionLocal.x.greaterThan(0), float(1), float(-1)));
     pm.positionNode = select(leg, positionLocal.add(vec3(0, 0, swing.mul(float(0.85).sub(positionLocal.y)))), positionLocal);
     const base = attribute('color', 'vec3');
     pm.colorNode = select(positionLocal.y.lessThan(0.85), vec3(0.12, 0.13, 0.16), select(positionLocal.y.lessThan(1.5), attribute('iShirt', 'vec3'), base));
-    pm.roughnessNode = float(0.8);
     this.people = new InstancedMesh(pg, pm, 1200); this.people.count = 0; this.people.castShadow = false; this.people.frustumCulled = false;
     this.root.add(this.people);
   }

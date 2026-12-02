@@ -1,5 +1,6 @@
 import { Color, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D, Quaternion, Vector3, type BufferGeometry } from 'three';
-import { MeshStandardNodeMaterial } from 'three/webgpu';
+import type { MeshToonNodeMaterial } from 'three/webgpu';
+import { toonMat } from '../materials/toon';
 import { attribute, float, mix, positionGeometry, select, smoothstep, uniform, vec3, abs } from 'three/tsl';
 import { lerpAngle } from '../../core/math';
 import { FAMILY_LIST, type AircraftFamily } from '../../sim/data/aircraft';
@@ -34,7 +35,7 @@ export class AircraftLayer {
     for (const fam of FAMILY_LIST) this.fams.push(this.makeFamily(fam));
   }
 
-  private bodyMaterial(fam: AircraftFamily): MeshStandardNodeMaterial {
+  private bodyMaterial(fam: AircraftFamily): MeshToonNodeMaterial {
     const s = SPECS[fam];
     const part = attribute('part', 'float');
     const cBody = attribute('iBody', 'vec3'), cTail = attribute('iTail', 'vec3'), cAcc = attribute('iAccent', 'vec3'), cBelly = attribute('iBelly', 'vec3');
@@ -47,7 +48,7 @@ export class AircraftLayer {
     const windowMask = deck2 ? win.or(deck2) : win;
     // Franja (cheatline) bajo las ventanillas
     const stripe = abs(p.y.sub(s.windows.y - s.radius * 0.32)).lessThan(s.radius * 0.07);
-    const metal = vec3(0.56, 0.58, 0.61);
+    const metal = vec3(0.72, 0.76, 0.82);
     let col = select(isP(1), cBelly, cBody);
     col = select(isP(0).and(stripe), cAcc, col);
     col = select(isP(2), cTail, col);
@@ -60,10 +61,8 @@ export class AircraftLayer {
     // Líneas de panel sutiles
     const panel = smoothstep(0.47, 0.495, abs(p.z.div(1.6).fract().sub(0.5))).mul(0.12);
     col = col.mul(float(1).sub(panel));
-    const m = new MeshStandardNodeMaterial();
+    const m = toonMat();
     m.colorNode = col;
-    m.roughnessNode = select(isP(5), float(0.05), select(isP(3), float(0.45), select(isP(6), float(0.6), float(0.32))));
-    m.metalnessNode = select(isP(3).or(isP(4)), float(0.35), float(0.05));
     m.emissiveNode = select(windowMask, vec3(1.0, 0.78, 0.5).mul(this.night).mul(0.9), vec3(0, 0, 0));
     return m;
   }
@@ -77,13 +76,13 @@ export class AircraftLayer {
     const body = new InstancedMesh(bodyGeo, this.bodyMaterial(fam), n);
     body.castShadow = true; body.receiveShadow = true; body.count = 0; body.frustumCulled = false;
     const gearGeo = buildGear(fam); ledger.geometry(`gear-${fam}`, gearGeo);
-    const gmat = new MeshStandardNodeMaterial(); gmat.colorNode = vec3(0.12, 0.12, 0.13); gmat.roughnessNode = float(0.6); gmat.metalnessNode = float(0.4);
+    const gmat = toonMat(); gmat.colorNode = vec3(0.12, 0.12, 0.13);
     const gear = new InstancedMesh(gearGeo, gmat, n); gear.castShadow = true; gear.count = 0; gear.frustumCulled = false;
     const r = buildRotor(fam);
     let rotor: InstancedMesh | null = null;
     if (r) {
       ledger.geometry(`rotor-${fam}`, r.geo);
-      const rm = new MeshStandardNodeMaterial(); rm.colorNode = vec3(0.06, 0.06, 0.065); rm.roughnessNode = float(0.5); rm.metalnessNode = float(0.5);
+      const rm = toonMat(); rm.colorNode = vec3(0.06, 0.06, 0.065);
       if (r.prop) { rm.transparent = true; rm.opacityNode = float(0.85); }
       rotor = new InstancedMesh(r.geo as BufferGeometry, rm, n * r.mounts.length); rotor.count = 0; rotor.frustumCulled = false; rotor.castShadow = false;
       this.root.add(rotor);

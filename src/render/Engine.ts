@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, Color, PCFShadowMap, Plane, Raycaster, Scene, Vector2, Vector3 } from 'three';
+import { NeutralToneMapping, Color, PCFShadowMap, Plane, Raycaster, Scene, Vector2, Vector3 } from 'three';
 import { RenderPipeline, WebGPURenderer } from 'three/webgpu';
 import { pass, uniform, vec3, vec4, mix, float, dot, renderOutput } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -57,7 +57,7 @@ export class Engine {
     this.renderer = renderer;
     const be = renderer.backend as unknown as { isWebGPUBackend?: boolean; device?: { lost?: Promise<{ reason: string; message: string }> } };
     this.backend = be.isWebGPUBackend ? 'webgpu' : 'webgl2';
-    renderer.toneMapping = ACESFilmicToneMapping;
+    renderer.toneMapping = NeutralToneMapping;
     renderer.toneMappingExposure = 1;
     renderer.shadowMap.enabled = this.quality.shadows;
     renderer.shadowMap.type = PCFShadowMap;

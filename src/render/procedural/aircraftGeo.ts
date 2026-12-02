@@ -55,7 +55,7 @@ class Acc {
 
 /** Fuselaje por anillos con sección elíptica, morro redondeado y cono de cola elevado. */
 function fuselage(a: Acc, s: AircraftSpec): void {
-  const R = s.radius, L = s.len, SEG = 18;
+  const R = s.radius * 1.25, L = s.len, SEG = 18; // fuselaje más rechoncho (estilo juguete)
   const zTail = -L * 0.5, zNose = L * 0.5;
   const rings: Array<{ z: number; r: number; yc: number; sy: number }> = [];
   const N = 26;

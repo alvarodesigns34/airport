@@ -5,6 +5,7 @@ import { listSaves, type SaveRecord } from '../platform/save';
 import { getSettings } from '../platform/settings';
 import { continueGame, newGame } from '../game/flow';
 import { Settings } from './Settings';
+import { MARGA, NADIA, TITO, Portrait } from './Characters';
 
 export function Menu() {
   const [view, setView] = useState<'main' | 'campaign' | 'sandbox' | 'settings'>('main');
@@ -50,6 +51,7 @@ export function Menu() {
         {view === 'settings' && <div style={{ maxWidth: '480px' }} class="pe"><Settings /><button class="mbtn" style={{ marginTop: '10px' }} onClick={() => setView('main')}>{t('menu.back')}</button></div>}
       </div>
       <div />
+      {view === 'main' && <div class="menu-cast"><Portrait look={TITO} mood="happy" size={110} ring="#FF8A1F" /><Portrait look={MARGA} mood="talk" size={150} ring="#2F9BFF" /><Portrait look={NADIA} mood="happy" size={110} ring="#7B5CFF" /></div>}
       <div class="version">v{__APP_VERSION__} · {__BUILD_HASH__}</div>
     </div>
   );

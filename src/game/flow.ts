@@ -9,6 +9,8 @@ import { BuildController } from '../input/build';
 import { Input } from '../input/Input';
 import { audio } from '../audio/Audio';
 import { spawnFloat } from '../ui/Overlay';
+import { advisorReact } from '../ui/Advisor';
+import { celebrate } from '../ui/Celebrate';
 import { ui } from '../ui/store';
 import { fmtMoneyShort } from '../i18n';
 import { Game } from './Game';
@@ -170,13 +172,14 @@ function onVisibility(): void {
 /** Eventos de simulación → números flotantes, avisos, audio, informe diario, campaña. */
 function onSimEvents(events: SimEvent[]): void {
   const g = session.game!; const s = g.client.ui;
+  advisorReact(events, s);
   for (const e of events) {
     audio.event(e, g);
     if (demo) continue;
     if (e.k === 'money' && e.x !== undefined && e.z !== undefined && (e.v ?? 0) >= 50) spawnFloat(e.x, e.z, `+${fmtMoneyShort(e.v!)}`);
-    if (e.k === 'objective') spawnFloat(g.engine.rig.target.x, g.engine.rig.target.z, `★ +${fmtMoneyShort(e.v ?? 0)}`, 'var(--amber)', 30);
+    if (e.k === 'objective') { spawnFloat(g.engine.rig.target.x, g.engine.rig.target.z, `★ +${fmtMoneyShort(e.v ?? 0)}`, 'var(--amber)', 30); celebrate(t('cel.objective'), `+${fmtMoneyShort(e.v ?? 0)}`); }
     if (e.k === 'dayReport') { ui.set({ report: e.v ?? 0 }); checkCampaign(); }
-    if (e.k === 'phase') { ui.set({ report: null }); window.dispatchEvent(new CustomEvent('holdline-phase', { detail: e.v })); checkCampaign(); }
+    if (e.k === 'phase') { celebrate(t('hud.phase', { p: e.v ?? 2 }), t(`phase.${e.v ?? 2}`), true); ui.set({ report: null }); window.dispatchEvent(new CustomEvent('holdline-phase', { detail: e.v })); checkCampaign(); }
     if (e.k === 'touchdown') g.engine.rig.shake = Math.min(0.6, (e.v ?? 20) / 200) * (g.engine.rig.distance < 300 ? 1 : 0);
   }
   void s;

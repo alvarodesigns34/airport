@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Mesh, PlaneGeometry } from 'three';
-import { MeshStandardNodeMaterial } from 'three/webgpu';
+import { MeshStandardNodeMaterial, type MeshToonNodeMaterial } from 'three/webgpu';
+import { toonMat } from '../materials/toon';
 import { abs, clamp, float, mix, normalWorld, positionWorld, smoothstep, texture, transformNormalToView, uniform, vec2, vec3, sin, time, max, min, select } from 'three/tsl';
 import { heightAt, SEA_LEVEL, type TerrainKind } from '../../sim/terrain';
 import { ledger } from '../ledger';
@@ -7,11 +8,11 @@ import { getNoiseTexture } from '../procedural/textures';
 
 /** Paletas de suelo por tipo de escenario (lineal aprox.). */
 const PAL: Record<TerrainKind, { grassA: [number, number, number]; grassB: [number, number, number]; dry: [number, number, number]; rock: [number, number, number]; beach: [number, number, number] }> = {
-  valley: { grassA: [0.13, 0.17, 0.07], grassB: [0.2, 0.22, 0.1], dry: [0.33, 0.28, 0.16], rock: [0.24, 0.23, 0.22], beach: [0.4, 0.36, 0.27] },
-  island: { grassA: [0.14, 0.2, 0.08], grassB: [0.24, 0.26, 0.11], dry: [0.42, 0.36, 0.2], rock: [0.3, 0.26, 0.22], beach: [0.72, 0.64, 0.48] },
-  desert: { grassA: [0.55, 0.42, 0.26], grassB: [0.66, 0.52, 0.33], dry: [0.6, 0.47, 0.3], rock: [0.42, 0.3, 0.2], beach: [0.7, 0.58, 0.4] },
-  fjord: { grassA: [0.1, 0.15, 0.08], grassB: [0.17, 0.2, 0.11], dry: [0.26, 0.24, 0.17], rock: [0.2, 0.21, 0.22], beach: [0.3, 0.29, 0.26] },
-  bay: { grassA: [0.15, 0.19, 0.08], grassB: [0.24, 0.25, 0.12], dry: [0.36, 0.31, 0.19], rock: [0.3, 0.28, 0.25], beach: [0.66, 0.6, 0.47] },
+  valley: { grassA: [0.109, 0.402, 0.091], grassB: [0.198, 0.578, 0.15], dry: [0.807, 0.578, 0.168], rock: [0.392, 0.347, 0.296], beach: [0.896, 0.738, 0.392] },
+  island: { grassA: [0.122, 0.479, 0.102], grassB: [0.238, 0.631, 0.156], dry: [0.831, 0.597, 0.195], rock: [0.462, 0.371, 0.27], beach: [0.93, 0.799, 0.462] },
+  desert: { grassA: [0.831, 0.533, 0.231], grassB: [0.905, 0.658, 0.332], dry: [0.807, 0.474, 0.156], rock: [0.584, 0.275, 0.112], beach: [0.922, 0.716, 0.392] },
+  fjord: { grassA: [0.076, 0.342, 0.138], grassB: [0.15, 0.456, 0.195], dry: [0.584, 0.474, 0.195], rock: [0.323, 0.352, 0.392], beach: [0.624, 0.546, 0.352] },
+  bay: { grassA: [0.114, 0.423, 0.102], grassB: [0.216, 0.584, 0.153], dry: [0.768, 0.578, 0.188], rock: [0.451, 0.381, 0.283], beach: [0.905, 0.761, 0.434] },
 };
 
 export class Terrain {
@@ -41,7 +42,7 @@ export class Terrain {
     return new Mesh(g as BufferGeometry);
   }
 
-  private material(): MeshStandardNodeMaterial {
+  private material(): MeshToonNodeMaterial {
     const p = PAL[this.kind];
     const noise = getNoiseTexture();
     const wp = positionWorld;
@@ -52,7 +53,7 @@ export class Terrain {
     const grassA = vec3(...p.grassA), grassB = vec3(...p.grassB);
     let col = mix(grassA, grassB, smoothstep(0.3, 0.7, big.mul(0.6).add(mid.mul(0.4))));
     // Parcelas y zonas secas
-    col = mix(col, vec3(...p.dry), smoothstep(0.62, 0.85, cells.mul(0.6).add(mid.mul(0.4))).mul(0.3));
+    col = mix(col, vec3(...p.dry), smoothstep(0.7, 0.9, cells.mul(0.6).add(mid.mul(0.4))).mul(0.18));
     // Franja de hierba segada del aeródromo (bandas alternas a lo largo de X).
     const inStrip = smoothstep(float(140), float(110), abs(wp.z)).mul(smoothstep(float(1500), float(1350), abs(wp.x)));
     const mow = smoothstep(0.3, 0.7, sin(wp.x.mul(0.105)).mul(0.5).add(0.5));
@@ -69,14 +70,14 @@ export class Terrain {
       const rnd = texture(noise, cell.mul(1 / 61).add(0.37)).a;
       const rnd2 = texture(noise, cell.mul(1 / 43).add(0.11)).r;
       const local = wp.xz.div(size).fract();
-      const crop = mix(mix(vec3(0.17, 0.24, 0.07), vec3(0.42, 0.36, 0.15), smoothstep(0.35, 0.55, rnd)), mix(vec3(0.2, 0.14, 0.08), vec3(0.24, 0.3, 0.11), smoothstep(0.45, 0.6, rnd2)), smoothstep(0.55, 0.7, rnd));
+      const crop = mix(mix(vec3(0.328, 0.638, 0.195), vec3(0.807, 0.578, 0.168), smoothstep(0.35, 0.55, rnd)), mix(vec3(0.584, 0.356, 0.105), vec3(0.159, 0.521, 0.102), smoothstep(0.45, 0.6, rnd2)), smoothstep(0.55, 0.7, rnd));
       const rows = sin(select(rnd2.greaterThan(0.5), local.x, local.y).mul(size.x.div(2.4)).mul(6.283)).mul(0.07).add(1);
       const edge = min(min(local.x, float(1).sub(local.x)).mul(size.x), min(local.y, float(1).sub(local.y)).mul(size.y));
       const hedge = smoothstep(4.0, 1.5, edge).mul(smoothstep(0.3, 0.6, rnd2.add(0.2)));
       const flat = smoothstep(0.08, 0.03, slope);
       const fieldMask = outside.mul(flat).mul(this.kind === 'island' || this.kind === 'bay' ? 0.6 : 0.9);
       col = mix(col, crop.mul(rows).mul(fine.mul(0.2).add(0.9)), fieldMask);
-      col = mix(col, vec3(0.04, 0.07, 0.025), hedge.mul(fieldMask));
+      col = mix(col, vec3(0.048, 0.275, 0.06), hedge.mul(fieldMask));
     }
     // Roca en pendientes y nieve en cumbres
     col = mix(col, vec3(...p.rock).mul(mid.add(0.6)), smoothstep(0.18, 0.35, slope));
@@ -86,15 +87,13 @@ export class Terrain {
     if (this.kind !== 'valley' && this.kind !== 'desert') col = mix(col, vec3(...p.beach), smoothstep(float(SEA_LEVEL + 4), float(SEA_LEVEL + 0.5), wp.y));
     // Dunas: rizos de viento
     if (this.kind === 'desert') col = col.mul(sin(wp.x.mul(0.35).add(wp.z.mul(0.12)).add(mid.mul(9))).mul(0.04).add(1));
-    col = col.mul(fine.mul(0.25).add(0.88));
+    col = col.mul(fine.mul(0.12).add(0.94));
     // Nieve acumulada (clima) y mojado
     const snowAmt = clamp(max(peaks, this.snow.mul(smoothstep(0.15, 0.05, slope)).mul(fine.mul(0.3).add(0.85))), 0, 1);
     col = mix(col, vec3(0.82, 0.85, 0.9), snowAmt);
     col = col.mul(float(1).sub(this.wet.mul(0.28).mul(float(1).sub(snowAmt))));
-    const m = new MeshStandardNodeMaterial();
+    const m = toonMat();
     m.colorNode = col;
-    m.roughnessNode = mix(float(0.95), float(0.55), this.wet).sub(snowAmt.mul(0.15));
-    m.metalnessNode = float(0);
     return m;
   }
 
@@ -105,7 +104,7 @@ export class Terrain {
     const uvA = positionWorld.xz.mul(1 / 160).add(vec2(time.mul(0.01), time.mul(0.006)));
     const uvB = positionWorld.xz.mul(1 / 70).sub(vec2(time.mul(0.008), time.mul(-0.012)));
     const n = texture(noise, uvA).g.add(texture(noise, uvB).b).mul(0.5);
-    const depthTint = mix(vec3(0.02, 0.09, 0.12), vec3(0.06, 0.2, 0.22), n);
+    const depthTint = mix(vec3(0.014, 0.275, 0.462), vec3(0.048, 0.533, 0.651), n);
     m.colorNode = depthTint;
     m.roughnessNode = mix(float(0.04), float(0.16), n).add(this.wet.mul(0.1));
     m.metalnessNode = float(0.0);
@@ -116,6 +115,6 @@ export class Terrain {
   }
 
   dispose(): void {
-    for (const m of [this.inner, this.outer, this.water]) { if (!m) continue; m.geometry.dispose(); (m.material as MeshStandardNodeMaterial).dispose(); }
+    for (const m of [this.inner, this.outer, this.water]) { if (!m) continue; m.geometry.dispose(); (m.material as MeshStandardNodeMaterial | MeshToonNodeMaterial).dispose(); }
   }
 }

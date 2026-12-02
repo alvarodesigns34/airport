@@ -9,6 +9,7 @@ import type { SpecId, StaffRole } from '../sim/types';
 import { cmd, session } from '../game/session';
 import { IcDemolish, IcRedo, IcRotate, IcStand, IcTaxiway, IcTerminal, IcUndo } from './Icons';
 import { Settings } from './Settings';
+import { Portrait, lookFromSeed } from './Characters';
 import { ui, useStore, type BuildTool } from './store';
 
 function Panel({ title, children }: { title: string; children: preact.ComponentChildren }) {
@@ -131,7 +132,7 @@ function StaffPanel({ s }: { s: UiState }) {
       <div class="seg" style={{ marginBottom: '8px' }}>{[1, 2, 3, 4, 5].map((k) => <button key={k} class={skill === k ? 'on' : ''} onClick={() => setSkill(k)}>{'★'.repeat(k)}</button>)}</div>
       {roles.map((r) => <div key={r} class="card"><div class="row"><div class="grow"><div class="t1">{t(`role.${r}` as Key)}</div><div class="t2">{s.phase < minPhase[r] ? t('g.locked', { p: minPhase[r] }) : t(`roled.${r}` as Key)}</div></div><button class="btn small primary" disabled={s.phase < minPhase[r]} onClick={() => void cmd({ t: 'hire', role: r, skill })}>{t('p.hire')}</button></div></div>)}
       {s.staff.length > 0 && <div class="sec">{t('p.staff')}</div>}
-      {s.staff.map((p) => <div key={p.id} class="card"><div class="row"><div class="grow"><div class="t1">{p.name} · {'★'.repeat(p.skill)}</div><div class="t2">{t(`role.${p.role}` as Key)} · {fmtMoneyShort(p.salary)}/d · {t('p.morale')} {Math.round(p.morale * 100)}%</div></div><button class="btn small danger" onClick={() => void cmd({ t: 'fire', id: p.id })}>{t('p.fire')}</button></div></div>)}
+      {s.staff.map((p) => <div key={p.id} class="card"><div class="row"><Portrait look={lookFromSeed(p.id * 31 + p.skill, p.role)} size={52} mood={p.morale < 0.4 ? 'worried' : 'happy'} /><div class="grow"><div class="t1">{p.name} · {'★'.repeat(p.skill)}</div><div class="t2">{t(`role.${p.role}` as Key)} · {fmtMoneyShort(p.salary)}/d · {t('p.morale')} {Math.round(p.morale * 100)}%</div></div><button class="btn small danger" onClick={() => void cmd({ t: 'fire', id: p.id })}>{t('p.fire')}</button></div></div>)}
       <div class="sec">{t('p.policies')}</div>
       <P k="separation" opts={['safe', 'balanced', 'tight']} />
       <P k="priority" opts={['punctuality', 'fuel', 'noise']} />
