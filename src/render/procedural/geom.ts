@@ -93,6 +93,30 @@ export class GeoBuilder {
     }
     if (capTop) this.disc(cx, cz, rad, cy + h, seg, color);
   }
+  /** Cubierta en bóveda: curva en el eje Z local, extruida a lo largo de X (ancho w), con espesor visual en los bordes. */
+  vault(cx: number, cy: number, cz: number, w: number, d: number, rise: number, rot: number, color: [number, number, number], segs = 12): void {
+    const c = Math.cos(rot), s = Math.sin(rot); const [r, g, b] = color;
+    const P = (lx: number, ly: number, lz: number): [number, number, number] => [cx + lx * c + lz * s, cy + ly, cz - lx * s + lz * c];
+    const N = (nx: number, ny: number, nz: number): [number, number, number] => [nx * c + nz * s, ny, -nx * s + nz * c];
+    const rows: number[][] = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs; const lz = -d / 2 + d * t; const ly = Math.sin(Math.PI * t) * rise;
+      const slope = Math.cos(Math.PI * t) * Math.PI * rise / d; const nl = Math.hypot(slope, 1);
+      const [nx, ny, nz] = N(0, 1 / nl, -slope / nl);
+      rows.push([-w / 2, w / 2].map((lx, k) => { const [x, y, z] = P(lx, ly, lz); return this.vertex(x, y, z, nx, ny, nz, k * w, t * d, r, g, b); }));
+    }
+    for (let i = 0; i < segs; i++) this.quad(rows[i]![0]!, rows[i + 1]![0]!, rows[i + 1]![1]!, rows[i]![1]!);
+    // Testeros curvos
+    for (const side of [-1, 1]) {
+      const [nx, , nz] = N(side, 0, 0); const base = this.vertex(...P(side * w / 2, 0, 0), nx, 0, nz, 0, 0, r * 0.8, g * 0.8, b * 0.8);
+      for (let i = 0; i < segs; i++) {
+        const t0 = i / segs, t1 = (i + 1) / segs;
+        const a = this.vertex(...P(side * w / 2, Math.sin(Math.PI * t0) * rise, -d / 2 + d * t0), nx, 0, nz, 0, 0, r * 0.8, g * 0.8, b * 0.8);
+        const bb = this.vertex(...P(side * w / 2, Math.sin(Math.PI * t1) * rise, -d / 2 + d * t1), nx, 0, nz, 0, 0, r * 0.8, g * 0.8, b * 0.8);
+        if (side > 0) this.tri(base, a, bb); else this.tri(base, bb, a);
+      }
+    }
+  }
   get empty(): boolean { return this.idx.length === 0; }
   build(): BufferGeometry {
     const g = new BufferGeometry();

@@ -9,7 +9,7 @@ import { GeoBuilder } from '../procedural/geom';
 import { canvasTexture, getNoiseTexture } from '../procedural/textures';
 
 type RGB = [number, number, number];
-const CONCRETE: RGB = [0.52, 0.5, 0.46], LIGHT: RGB = [0.72, 0.7, 0.66], DARK: RGB = [0.16, 0.16, 0.17], COPPER: RGB = [0.45, 0.22, 0.1], RED: RGB = [0.55, 0.06, 0.04], WHITE: RGB = [0.85, 0.85, 0.83], ROOF: RGB = [0.36, 0.37, 0.38], TANK: RGB = [0.82, 0.82, 0.8], ORANGE: RGB = [0.75, 0.32, 0.06];
+const CONCRETE: RGB = [0.52, 0.5, 0.46], LIGHT: RGB = [0.72, 0.7, 0.66], DARK: RGB = [0.16, 0.16, 0.17], COPPER: RGB = [0.45, 0.22, 0.1], RED: RGB = [0.55, 0.06, 0.04], WHITE: RGB = [0.85, 0.85, 0.83], ROOF: RGB = [0.58, 0.6, 0.62], TANK: RGB = [0.82, 0.82, 0.8], ORANGE: RGB = [0.75, 0.32, 0.06];
 
 /** Rotación local → mundo de un edificio. */
 function place(b: BuildingL) {
@@ -95,15 +95,24 @@ export class Buildings {
         // Testeros macizos
         for (const sx of [-1, 1]) { [x, z] = at(sx * (w / 2 - 1), 0); solid.box(x, 0.8, z, 2, h - 0.8, d, r, CONCRETE); }
         for (let k = -3; k <= 3; k++) { for (const sz of [-1, 1]) { [x, z] = at(k * w / 7, sz * (d / 2 - 0.2)); solid.box(x, 0.8, z, 0.6, h - 2.4, 0.7, r, DARK); } }
-        // Cubierta (oculta en corte) con alero y lucernario
-        [x, z] = at(0, 0); roof.box(x, h - 1.6, z, w + 4, 1.2, d + 6, r, ROOF);
-        [x, z] = at(0, 0); roof.box(x, h - 0.4, z, w * 0.7, 0.5, 3, r, [0.25, 0.3, 0.33]);
-        for (let k = 0; k < 4; k++) { [x, z] = at(-w * 0.3 + k * 6, d * 0.25); roof.box(x, h - 0.4, z, 3, 1.4, 2.2, r, [0.6, 0.6, 0.6]); }
+        // Cubierta en bóveda de chapa clara con gran voladizo (oculta en vista de corte)
+        [x, z] = at(0, 0); roof.vault(x, h - 1.4, z, w + 6, d + 12, 4.5, r, [0.72, 0.73, 0.74], 14);
+        roof.box(x, h - 1.9, z, w + 6, 0.5, d + 12, r, [0.3, 0.31, 0.33]);
+        // Lucernario longitudinal y maquinaria
+        roof.box(x, h + 2.6, z, w * 0.75, 0.6, 2.6, r, [0.16, 0.22, 0.27]);
+        for (let k = 0; k < 3; k++) { [x, z] = at(-w * 0.28 + k * 8, d * 0.3); roof.box(x, h + 1.2, z, 3.2, 1.4, 2.4, r, [0.55, 0.55, 0.56]); }
+        // Pilares inclinados que sujetan el voladizo
+        for (let k = -3; k <= 3; k++) for (const sz of [-1, 1]) { [x, z] = at(k * w / 7, sz * (d / 2 + 4.5)); solid.box(x, 0.8, z, 0.5, h - 2.6, 0.5, r, [0.55, 0.55, 0.56]); }
+        // Marquesina de llegadas (lado tierra) y franja de acera
+        [x, z] = at(0, d / 2 + 9); metal.box(x, 4, z, w * 0.8, 0.35, 6, r, [0.42, 0.43, 0.45]);
+        [x, z] = at(0, d / 2 + 6); solid.box(x, 0, z, w + 4, 0.25, 6, r, [0.6, 0.59, 0.56]);
+        // Fingers en lado aire: módulo de embarque saliente con cristal
+        for (const sx of [-0.28, 0.28]) { [x, z] = at(sx * w, -d / 2 - 5); solid.box(x, 0.8, z, 10, 5.5, 10, r, CONCRETE); [x, z] = at(sx * w, -d / 2 - 10.2); glass.box(x, 1.4, z, 9, 4.2, 0.4, r, WHITE); }
         // Banda de cobre (acento)
-        [x, z] = at(0, d / 2 + 2.8); solid.box(x, h - 2.6, z, w + 4, 1.0, 0.4, r, COPPER);
+        [x, z] = at(0, d / 2 + 6.2); solid.box(x, h - 2.8, z, w + 6, 1.1, 0.4, r, COPPER);
         // Rótulo con el nombre del aeropuerto (lado tierra)
-        const [sx0, sz0] = at(-w * 0.32, d / 2 + 3.05), [sx1, sz1] = at(w * 0.32, d / 2 + 3.05);
-        const sb = sign; const y0 = h - 2.55, y1 = h - 1.65;
+        const [sx0, sz0] = at(-w * 0.32, d / 2 + 6.45), [sx1, sz1] = at(w * 0.32, d / 2 + 6.45);
+        const sb = sign; const y0 = h - 2.75, y1 = h - 1.75;
         const nx = Math.sin(r), nz = Math.cos(r);
         const i0 = sb.vertex(sx0, y0, sz0, nx, 0, nz, 0, 0), i1 = sb.vertex(sx1, y0, sz1, nx, 0, nz, 1, 0), i2 = sb.vertex(sx1, y1, sz1, nx, 0, nz, 1, 1), i3 = sb.vertex(sx0, y1, sz0, nx, 0, nz, 0, 1);
         sb.quad(i0, i1, i2, i3);
@@ -130,15 +139,8 @@ export class Buildings {
         const w = b.w, d = b.d, h = def.h;
         let [x, z] = at(0, 0);
         solid.box(x, 0, z, w, 4, d, r, CONCRETE);
-        // Cubierta curva (segmentos)
-        const seg = 8;
-        for (let k = 0; k < seg; k++) {
-          const a0 = Math.PI * k / seg, a1 = Math.PI * (k + 1) / seg;
-          const x0 = Math.cos(a0) * w / 2, y0 = Math.sin(a0) * (h - 4), x1 = Math.cos(a1) * w / 2, y1 = Math.sin(a1) * (h - 4);
-          const cx = (x0 + x1) / 2, cy = 4 + (y0 + y1) / 2; const len = Math.hypot(x1 - x0, y1 - y0);
-          [x, z] = at(cx, 0);
-          metal.box(x, cy - 0.2, z, len + 0.3, 0.4, d, r + 0, [0.55, 0.57, 0.6]);
-        }
+        // Cubierta curva de chapa (bóveda transversal)
+        [x, z] = at(0, 0); metal.vault(x, 4, z, d, w, h - 4, r + Math.PI / 2, ROOF, 12);
         [x, z] = at(0, -d / 2); metal.box(x, 0, z, w * 0.86, 9, 0.5, r, [0.4, 0.42, 0.45]);
         break;
       }

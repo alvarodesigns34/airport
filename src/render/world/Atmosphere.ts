@@ -12,8 +12,8 @@ const c = (hex: string) => new Color(hex);
 const KEYS: Array<{ e: number; sun: Color; sunI: number; sky: Color; ground: Color; hemiI: number; fog: Color; exp: number; sat: number; tint: Color }> = [
   { e: -18, sun: c('#a9bfff'), sunI: 0.55, sky: c('#1d3160'), ground: c('#0c0f14'), hemiI: 0.75, fog: c('#121d33'), exp: 1.55, sat: 0.85, tint: c('#c9d6ff') },
   { e: -6, sun: c('#ffa06e'), sunI: 0.5, sky: c('#4a5a8e'), ground: c('#1c1812'), hemiI: 0.7, fog: c('#5a5470'), exp: 1.4, sat: 0.95, tint: c('#f0dcff') },
-  { e: 2, sun: c('#ff9a55'), sunI: 1.6, sky: c('#8fa3c7'), ground: c('#3b2f25'), hemiI: 0.55, fog: c('#d9a27f'), exp: 1.05, sat: 1.08, tint: c('#fff0e0') },
-  { e: 10, sun: c('#ffc890'), sunI: 2.6, sky: c('#9ec0e8'), ground: c('#4a4336'), hemiI: 0.6, fog: c('#c7c9cf'), exp: 1.0, sat: 1.05, tint: c('#fff7ee') },
+  { e: 2, sun: c('#ff9a55'), sunI: 1.6, sky: c('#8fa3c7'), ground: c('#3b2f25'), hemiI: 0.55, fog: c('#a87e63'), exp: 0.95, sat: 1.1, tint: c('#fff0e0') },
+  { e: 10, sun: c('#ffc890'), sunI: 2.6, sky: c('#9ec0e8'), ground: c('#4a4336'), hemiI: 0.6, fog: c('#aeb6c2'), exp: 0.97, sat: 1.06, tint: c('#fff7ee') },
   { e: 35, sun: c('#fff2e0'), sunI: 3.2, sky: c('#a9cdf3'), ground: c('#4f4a3e'), hemiI: 0.65, fog: c('#bfd0e2'), exp: 0.95, sat: 1.0, tint: c('#ffffff') },
   { e: 70, sun: c('#fff8f0'), sunI: 3.4, sky: c('#a5ccf5'), ground: c('#555044'), hemiI: 0.65, fog: c('#c4d6ea'), exp: 0.93, sat: 1.0, tint: c('#ffffff') },
 ];
@@ -130,7 +130,7 @@ export class Atmosphere {
     const fogCol = a.fog.clone().lerp(b.fog, t).lerp(c(st.sand > 0.2 ? '#c8a878' : '#9aa1a8'), overcast * 0.7);
     this.fog.color.copy(fogCol);
     const visFar = lerp(26000, 1500, clamp(st.fog * 1.1 + st.rain * 0.35 + st.snow * 0.5 + st.sand * 0.7, 0, 1));
-    this.fog.far = visFar; this.fog.near = Math.min(2500, visFar * 0.05);
+    this.fog.far = visFar; this.fog.near = Math.min(4000, visFar * 0.18);
     // Gradación
     const gr = this.engine.grade;
     gr.exposure.value = lerp(a.exp, b.exp, t) * (1 - overcast * 0.08);
