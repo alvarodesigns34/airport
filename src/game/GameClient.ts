@@ -21,7 +21,9 @@ export class GameClient {
   simMs = 0;
   private req = 1;
   private pending = new Map<number, (r: CmdResult) => void>();
-  private saves = new Map<number, (d: { data: string; summary: SaveSummary }) => void>();
+  private saves = new Map<number, { res: (d: { data: string; summary: SaveSummary }) => void; rej: (e: Error) => void }>();
+  /** Error al cargar una partida (la simulación anterior sigue activa). */
+  onLoadFailed: ((msg: string) => void) | null = null;
   private uiSubs = new Set<(u: UiState) => void>();
   layoutSubs = new Set<(l: Layout) => void>();
   eventSubs = new Set<(e: SimEvent[]) => void>();
@@ -44,7 +46,9 @@ export class GameClient {
       case 'events': for (const s of this.eventSubs) s(m.events); break;
       case 'snapshot': this.onSnapshot(m.buf, m.nA, m.nV, m.nP, m.t); break;
       case 'result': { const cb = this.pending.get(m.req); if (cb) { this.pending.delete(m.req); cb(m); } break; }
-      case 'saved': { const cb = this.saves.get(m.req); if (cb) { this.saves.delete(m.req); cb(m); } break; }
+      case 'saved': { const cb = this.saves.get(m.req); if (cb) { this.saves.delete(m.req); cb.res(m); } break; }
+      case 'saveFailed': { const cb = this.saves.get(m.req); if (cb) { this.saves.delete(m.req); cb.rej(new Error(m.message)); } break; }
+      case 'loadFailed': this.onLoadFailed?.(m.message); break;
       case 'perf': this.simMs = m.simMs; break;
       case 'error': this.onError?.(m.message); break;
     }
@@ -85,7 +89,7 @@ export class GameClient {
   }
   save(): Promise<{ data: string; summary: SaveSummary }> {
     const req = this.req++;
-    return new Promise((res) => { this.saves.set(req, res); this.send({ type: 'save', req }); });
+    return new Promise((res, rej) => { this.saves.set(req, { res, rej }); this.send({ type: 'save', req }); });
   }
   terminate(): void { this.worker.terminate(); }
 }

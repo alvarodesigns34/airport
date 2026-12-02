@@ -100,14 +100,16 @@ export async function startScenario(scenario: ScenarioId, seed: number, mode: 'c
   const g = session.game!; demo = isDemo;
   if (currentScenario !== scenario && g.world) { g.world.dispose(); g.world = null; }
   currentScenario = scenario;
-  await new Promise<void>((res) => {
+  await new Promise<void>((res, rej) => {
+    g.client.onLoadFailed = (msg) => { g.client.onReady = null; g.client.onLoadFailed = null; rej(new Error(msg)); };
     g.client.onReady = () => {
+      g.client.onLoadFailed = null;
       g.startWorld(scenario);
       if (!input!.build) input!.build = new BuildController();
       g.start();
       res();
     };
-    if (load) g.client.load(load); else g.client.newGame(scenario, seed, mode, getSettings().perks);
+    if (load) g.client.load(load); else g.client.newGame(scenario, seed, mode, mode === 'campaign' ? getSettings().perks : []);
   });
   if (isDemo) { void g.client.command({ t: 'autopilot', on: true }); g.client.setSpeed(2); g.engine.rig.focus(0, 140, 620); g.engine.rig.tYaw = -0.6; g.engine.rig.tPitch = 0.5; }
   else {
@@ -131,17 +133,34 @@ export async function newGame(scenario: ScenarioId, mode: 'campaign' | 'sandbox'
 export async function continueGame(slot: 'campaign' | 'sandbox'): Promise<boolean> {
   const r = await readSave(slot); if (!r) return false;
   ui.set({ screen: 'game', selected: -1, panel: null, mode: 'play' });
-  await startScenario(r.summary.scenario, 0, r.summary.mode as 'campaign' | 'sandbox', r.json);
+  try { await startScenario(r.summary.scenario, 0, r.summary.mode as 'campaign' | 'sandbox', r.json); } catch (err) { await loadFailed(err); return false; }
   return true;
 }
 
-export async function loadFromJson(json: string): Promise<void> {
-  const w = JSON.parse(json) as { scenario: ScenarioId; mode: 'campaign' | 'sandbox' };
-  ui.set({ screen: 'game' });
-  await startScenario(w.scenario, 0, w.mode, json);
+/** La partida no se pudo cargar: avisar y volver al menú con el aeropuerto de fondo (sin guardar nada). */
+async function loadFailed(err: unknown): Promise<void> {
+  logError('load', String(err));
+  toast(t('menu.loadError'), 'bad', undefined, 9000);
+  clearInterval(autosaveTimer);
+  ui.set({ screen: 'menu', panel: null, mode: 'play', selected: -1 });
+  await startScenario('valle', 4242, 'sandbox', null, true);
 }
 
-export async function saveNow(): Promise<boolean> {
+export async function loadFromJson(json: string): Promise<void> {
+  let w: { scenario: ScenarioId; mode: 'campaign' | 'sandbox' };
+  try { w = JSON.parse(json) as typeof w; if (!SCENARIOS[w.scenario]) throw new Error('scenario'); } catch (err) { toast(t('menu.loadError'), 'bad', undefined, 9000); logError('load', String(err)); return; }
+  ui.set({ screen: 'game' });
+  try { await startScenario(w.scenario, 0, w.mode, json); } catch (err) { await loadFailed(err); }
+}
+
+/** Guardados en serie: visibilitychange, pagehide y el autoguardado pueden coincidir; un estado antiguo nunca pisa a uno nuevo. */
+let saveChain: Promise<boolean> = Promise.resolve(true);
+export function saveNow(): Promise<boolean> {
+  saveChain = saveChain.catch(() => false).then(saveOnce);
+  return saveChain;
+}
+
+async function saveOnce(): Promise<boolean> {
   const g = session.game; if (!g || demo || ui.get().screen !== 'game') return false;
   try { const { data, summary } = await g.client.save(); await writeSave(session.slot, data, summary); return true; }
   catch (err) { logError('save', String(err)); return false; }

@@ -60,7 +60,7 @@ export function Diag() {
     };
     g.frameHooks.add(hook);
   };
-  const benchText = bench ? `Benchmark 60 s: ${bench.fps.toFixed(1)} fps medios · p95 ${bench.p95.toFixed(1)} ms · mín ${bench.min.toFixed(1)} fps · ${bench.backend}/${bench.preset} · escala ${bench.scale.toFixed(2)} · ${bench.draws} dc · ${bench.tris} tris · ${bench.mem.toFixed(0)} MB` : '';
+  const benchText = bench ? t('d.benchRes', { fps: bench.fps.toFixed(1), p95: bench.p95.toFixed(1), min: bench.min.toFixed(1), be: `${bench.backend}/${bench.preset}`, sc: bench.scale.toFixed(2), dc: bench.draws, tris: bench.tris, mem: bench.mem.toFixed(0) }) : '';
   return (
     <div class="diag">
       <div class="row"><b class="grow">{t('d.title')}</b><button class="btn small" onClick={() => ui.set({ diag: false })}>{t('d.close')}</button></div>

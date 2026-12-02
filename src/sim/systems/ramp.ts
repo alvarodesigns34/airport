@@ -1,3 +1,4 @@
+import { monthOf } from '../world';
 import { clamp } from '../../core/math';
 import { AIRCRAFT } from '../data/aircraft';
 import { AIRLINE_BY_ID } from '../data/airlines';
@@ -71,7 +72,9 @@ function rampFactor(ctx: Ctx): number {
   const ramp = ctx.w.staff.filter((s) => s.role === 'ramp');
   const best = ramp.reduce((m, s) => Math.max(m, s.skill * (0.6 + 0.4 * s.morale)), 0);
   const strike = ctx.w.events.some((e) => e.kind === 'strike' && e.start <= ctx.w.t && e.end > ctx.w.t && e.choice !== 'negotiate');
-  return (1 + best * 0.06 + (ctx.w.achievements.includes('perk_ramp') ? 0.08 : 0)) * (strike ? 0.45 : 1) * (ctx.w.weather.snow > 0.3 ? 0.85 : 1);
+  // Ventaja de campaña «plantilla estacional»: refuerzo de rampa de junio a septiembre.
+  const m = monthOf(ctx.w.t); const seasonal = ctx.w.achievements.includes('perk_seasonal') && m >= 5 && m <= 8 ? 0.12 : 0;
+  return (1 + best * 0.06 + seasonal + (ctx.w.achievements.includes('perk_ramp') ? 0.08 : 0)) * (strike ? 0.45 : 1) * (ctx.w.weather.snow > 0.3 ? 0.85 : 1);
 }
 
 function onDeboarded(ctx: Ctx, f: Flight): void {

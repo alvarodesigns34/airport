@@ -110,7 +110,7 @@ Se elige una primaria (y en fase 5 una secundaria con penalización). Cada una a
 - Sin monetización, sin anuncios, sin compras.
 
 ## 12. Propiedad intelectual
-Todo ficticio. Fabricantes: **Aerovance**, **Norrland Aero**, **Calder**, **Meridian Aircraft**. Aerolíneas: **Ventolera** (regional), **Cirrus Low** (low-cost), **Atlántica Real** (bandera), **Pacífico Norte**, **Solstice Air** (premium), **Boreal Cargo**, **Tramontana Express**. Alianza: **Orbis**. Eventos: Festival Marea, Congreso Ibérico de Tecnología.
+Todo ficticio. Fabricantes: **Aerovance**, **Norrland Aero**, **Calder**, **Meridian Aircraft**. Aerolíneas: **Ventolera** (regional), **Cúmulo Low** (low-cost), **Atlántica Real** (bandera), **Pacífico Norte**, **Solstice Air** (premium), **Boreal Cargo**, **Tramontana Express**. Alianza: **Orbis**. Eventos: Festival Marea, Congreso Ibérico de Tecnología.
 
 ## 13. Interfaz
 - Borde izquierdo: tira de vuelos. Borde derecho: barra vertical de herramientas (construir, personal, finanzas, aerolíneas, capas de datos). Esquina inferior derecha: velocidades del tiempo. Esquina superior: dinero, reputación, día/hora, clima. Centro libre.

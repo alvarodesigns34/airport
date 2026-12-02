@@ -46,6 +46,8 @@ export type FromWorker =
   | { type: 'result'; req: number; ok: boolean; reason?: string; warn?: string; cost?: number; segs?: Array<{ ok: boolean }>; stand?: unknown }
   | { type: 'saved'; req: number; data: string; summary: SaveSummary }
   | { type: 'perf'; simMs: number; ticks: number }
+  | { type: 'saveFailed'; req: number; message: string }
+  | { type: 'loadFailed'; message: string }
   | { type: 'error'; message: string };
 
 export interface SaveSummary { scenario: ScenarioId; day: number; money: number; phase: number; reputation: number; mode: string }

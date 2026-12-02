@@ -60,7 +60,12 @@ ctx.onmessage = (e: MessageEvent<ToWorker>) => {
   try {
     switch (m.type) {
       case 'new': sim = Sim.create(m.scenario, m.seed, m.mode, m.perks ?? []); acc = 0; post({ type: 'ready', layout: sim.w.layout, scenario: sim.w.scenario }); sim.layoutDirty = false; sendSnapshot(); post({ type: 'ui', ui: sim.ui() }); break;
-      case 'load': sim = Sim.load(m.data); acc = 0; post({ type: 'ready', layout: sim.w.layout, scenario: sim.w.scenario }); sim.layoutDirty = false; sendSnapshot(); post({ type: 'ui', ui: sim.ui() }); break;
+      case 'load': {
+        // Un guardado ilegible o de una versión futura no debe dejar la interfaz esperando para siempre.
+        let loaded: Sim;
+        try { loaded = Sim.load(m.data); } catch (err) { post({ type: 'loadFailed', message: err instanceof Error ? err.message : String(err) }); break; }
+        sim = loaded; acc = 0; post({ type: 'ready', layout: sim.w.layout, scenario: sim.w.scenario }); sim.layoutDirty = false; sendSnapshot(); post({ type: 'ui', ui: sim.ui() }); break;
+      }
       case 'speed': speed = m.speed; break;
       case 'pause': paused = m.paused; break;
       case 'recycle': if (pool.length < 3) pool.push(m.buf); break;
@@ -79,7 +84,7 @@ ctx.onmessage = (e: MessageEvent<ToWorker>) => {
         break;
       }
       case 'save': {
-        if (!sim) break;
+        if (!sim) { post({ type: 'saveFailed', req: m.req, message: 'no-sim' }); break; }
         const w = sim.w;
         post({ type: 'saved', req: m.req, data: sim.serialize(), summary: { scenario: w.scenario, day: Math.floor(w.t / 1440), money: Math.round(w.money), phase: w.phase, reputation: Math.round(w.reputation), mode: w.mode } });
         break;
@@ -87,6 +92,9 @@ ctx.onmessage = (e: MessageEvent<ToWorker>) => {
     }
   } catch (err) {
     post({ type: 'error', message: err instanceof Error ? `${err.message}\n${err.stack ?? ''}` : String(err) });
+    // Nunca dejar una petición sin respuesta: el hilo principal la espera.
+    if (m.type === 'cmd' || m.type === 'validate') post({ type: 'result', req: m.req, ok: false, reason: 'internal' });
+    if (m.type === 'save') post({ type: 'saveFailed', req: m.req, message: 'internal' });
   }
 };
 

@@ -67,7 +67,8 @@ export class Sim {
 
   static create(scenario: ScenarioId, seed: number, mode: 'campaign' | 'sandbox' = 'campaign', perks: string[] = []): Sim {
     const w = createWorld(scenario, seed, mode);
-    w.achievements.push(...perks.map((p) => `perk_${p.split('_')[0]}`));
+    // Las ventajas de campaña solo existen en campaña (el modo libre empieza limpio).
+    if (mode === 'campaign') w.achievements.push(...perks.map((p) => `perk_${p.split('_')[0]}`));
     if (mode === 'sandbox') { w.money *= 3; }
     const s = new Sim(w);
     s.bootstrap();

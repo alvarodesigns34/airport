@@ -58,4 +58,13 @@ describe('simulación', () => {
     for (let i = 0; i < 600; i++) { a.tick(); b.tick(); }
     expect(hashString(a.serialize())).toBe(hashString(b.serialize()));
   });
+  it('las ventajas de campaña se aplican solo en campaña', () => {
+    expect(Sim.create('isla', 1, 'campaign', ['seasonal_staffing']).w.achievements).toContain('perk_seasonal');
+    expect(Sim.create('isla', 1, 'sandbox', ['seasonal_staffing']).w.achievements).not.toContain('perk_seasonal');
+  });
+  it('un guardado dañado o de una versión futura lanza error (el worker lo convierte en loadFailed)', () => {
+    expect(() => Sim.load('{no es json')).toThrow();
+    const future = JSON.parse(Sim.create('valle', 1).serialize()) as { version: number }; future.version = 999;
+    expect(() => Sim.load(JSON.stringify(future))).toThrow();
+  });
 });

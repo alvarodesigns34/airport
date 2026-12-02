@@ -84,7 +84,8 @@ export class Surfaces {
   private concreteMat: MeshToonNodeMaterial;
   private markMat: MeshToonNodeMaterial;
   private textMat: MeshToonNodeMaterial;
-  private rwyMats = new Map<number, MeshToonNodeMaterial>();
+  /** Material + textura por pista: la textura solo se regenera si cambia la pista, y la anterior se libera. */
+  private rwyMats = new Map<number, { mat: MeshToonNodeMaterial; key: string; tex: Texture; node: ReturnType<typeof texture>; len: number; width: number }>();
   road: Array<[number, number]> = [];
 
   constructor() {
@@ -111,25 +112,41 @@ export class Surfaces {
     this.textMat.polygonOffset = true; this.textMat.polygonOffsetFactor = -4; this.textMat.polygonOffsetUnits = -5;
   }
 
-  private runwayMaterial(r: RunwayL, tex: Texture): MeshToonNodeMaterial {
-    let m = this.rwyMats.get(r.id);
-    if (!m) { m = toonMat(); this.rwyMats.set(r.id, m); }
+  private runwayMaterial(r: RunwayL): { mat: MeshToonNodeMaterial; len: number; width: number } {
+    const key = JSON.stringify(r);
+    const prev = this.rwyMats.get(r.id);
+    if (prev && prev.key === key) return prev;
+    const { tex, len, width } = runwayTexture(r, r.id * 977);
+    if (prev) {
+      // Mismo material y mismo grafo de nodos: solo cambia la textura (sin recompilar el shader).
+      prev.tex.dispose(); prev.node.value = tex;
+      if (Math.round(prev.len) !== Math.round(len)) ledger.remove(`tex:runway-${r.id}-${Math.round(prev.len)}`);
+      Object.assign(prev, { key, tex, len, width });
+      return prev;
+    }
+    const mat = toonMat();
     const noise = getNoiseTexture();
     const n = texture(noise, positionWorld.xz.mul(1 / 7)).b, n2 = texture(noise, positionWorld.xz.mul(1 / 60)).g;
-    const base = texture(tex, uv()).rgb;
-    const col = base.mul(n.mul(0.22).add(0.86)).mul(n2.mul(0.2).add(0.9)).mul(float(1).sub(this.wet.mul(0.35)));
-    m.colorNode = mix(col, vec3(0.8, 0.82, 0.86), this.snow.mul(smoothstep(0.3, 0.7, n2.add(this.snow.mul(0.5)))));
-    m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -3;
-    m.needsUpdate = true;
-    return m;
+    const node = texture(tex, uv());
+    const col = node.rgb.mul(n.mul(0.22).add(0.86)).mul(n2.mul(0.2).add(0.9)).mul(float(1).sub(this.wet.mul(0.35)));
+    mat.colorNode = mix(col, vec3(0.8, 0.82, 0.86), this.snow.mul(smoothstep(0.3, 0.7, n2.add(this.snow.mul(0.5)))));
+    mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -3;
+    const e = { mat, key, tex, node, len, width };
+    this.rwyMats.set(r.id, e);
+    return e;
   }
+
+  /** Libera las texturas de pista propias (al cambiar de escenario). */
+  dispose(): void { for (const e of this.rwyMats.values()) { e.tex.dispose(); e.mat.dispose(); } this.rwyMats.clear(); }
 
   rebuild(layout: Layout): void {
     for (const c of [...this.group.children]) { const m = c as Mesh; m.geometry.dispose(); this.group.remove(c); }
+    // Pistas eliminadas: liberar su textura y material.
+    for (const [id, e] of this.rwyMats) if (!layout.runways.some((r) => r.id === id)) { e.tex.dispose(); e.mat.dispose(); this.rwyMats.delete(id); }
     const g = buildGraph(layout);
     // Pistas
     for (const r of layout.runways) {
-      const { tex, len, width } = runwayTexture(r, r.id * 977);
+      const { mat: rwyMat, len, width } = this.runwayMaterial(r);
       const b = new GeoBuilder();
       const dx = (r.bx - r.ax) / len, dz = (r.bz - r.az) / len;
       // UV: u a lo largo (0..1), v a lo ancho (0..1)
@@ -139,7 +156,7 @@ export class Surfaces {
       b.quad(i0, i3, i2, i1);
       // Zonas de seguridad de fin de pista (RESA/blast pad) con chevrons
       const geo = b.build(); ledger.geometry(`rwy${r.id}`, geo);
-      const mesh = new Mesh(geo, this.runwayMaterial(r, tex)); mesh.receiveShadow = true; this.group.add(mesh);
+      const mesh = new Mesh(geo, rwyMat); mesh.receiveShadow = true; this.group.add(mesh);
     }
     const tw = new GeoBuilder(), ap = new GeoBuilder(), mk = new GeoBuilder(), tx = new GeoBuilder();
     const isApron = (t: { ax: number; az: number; bx: number; bz: number }) => layout.stands.some((s) => projectOnSegment(s.lx, s.lz, t.ax, t.az, t.bx, t.bz).d < 1);

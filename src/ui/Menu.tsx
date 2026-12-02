@@ -13,9 +13,11 @@ export function Menu() {
   const [saves, setSaves] = useState<SaveRecord[]>([]);
   const [pick, setPick] = useState<ScenarioId>('valle');
   const [sb, setSb] = useState({ infiniteMoney: false, events: true, phase: 1 });
+  const [confirm, setConfirm] = useState<SaveRecord | null>(null);
   useEffect(() => { void listSaves().then(setSaves).catch(() => setSaves([])); }, [view]);
   const unlocked = getSettings().campaignUnlocked;
   const last = saves[0];
+  const start = () => newGame(pick, view === 'campaign' ? 'campaign' : 'sandbox', view === 'sandbox' ? sb : undefined);
   return (
     <div class="menu">
       <div class="left">
@@ -45,7 +47,11 @@ export function Menu() {
             </div>}
           </div>
           <div style={{ display: 'flex', gap: '10px' }}>
-            <button class="mbtn primary" style={{ flex: 1 }} onClick={() => void newGame(pick, view === 'campaign' ? 'campaign' : 'sandbox', view === 'sandbox' ? sb : undefined)}>{t('menu.start')}</button>
+            <button class="mbtn primary" style={{ flex: 1 }} onClick={() => {
+              // La ranura de guardado es el modo: avisar antes de sustituir una partida existente.
+              const existing = saves.find((s) => s.slot === view);
+              if (existing) setConfirm(existing); else void start();
+            }}>{t('menu.start')}</button>
             <button class="mbtn" onClick={() => setView('main')}>{t('menu.back')}</button>
           </div>
         </>}
@@ -53,6 +59,11 @@ export function Menu() {
       </div>
       <div />
       {view === 'main' && <div class="menu-cast"><Portrait look={TITO} mood="happy" size={110} ring="#FF8A1F" /><Portrait look={MARGA} mood="talk" size={150} ring="#2F9BFF" /><Portrait look={NADIA} mood="happy" size={110} ring="#7B5CFF" /></div>}
+      {confirm && <div class="modal-bg" onClick={() => setConfirm(null)}><div class="modal" onClick={(e) => e.stopPropagation()}>
+        <h2>{t('menu.newGame')}</h2>
+        <p class="lead">{t('menu.confirmNew', { sc: t(`sc.${confirm.summary.scenario}` as Key), d: confirm.summary.day % 365 + 1 })}</p>
+        <div style={{ display: 'flex', gap: '10px' }}><button class="btn primary" style={{ flex: 1 }} onClick={() => { setConfirm(null); void start(); }}>{t('menu.replace')}</button><button class="btn" onClick={() => setConfirm(null)}>{t('menu.back')}</button></div>
+      </div></div>}
       <div class="version">v{__APP_VERSION__} · {__BUILD_HASH__}</div>
     </div>
   );

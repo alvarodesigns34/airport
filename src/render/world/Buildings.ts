@@ -46,7 +46,7 @@ export class Buildings {
   }
 
   rebuild(layout: Layout): void {
-    for (const grp of [this.group, this.interior, this.roofs]) for (const c of [...grp.children]) { (c as Mesh).geometry?.dispose(); grp.remove(c); }
+    for (const grp of [this.group, this.interior, this.roofs]) for (const c of [...grp.children]) { (c as Mesh).geometry?.dispose(); if ((c as InstancedMesh).isInstancedMesh) (c as InstancedMesh).dispose(); grp.remove(c); }
     const solid = new GeoBuilder(), glass = new GeoBuilder(), metal = new GeoBuilder(), roof = new GeoBuilder(), inner = new GeoBuilder(), sign = new GeoBuilder();
     for (const b of layout.buildings) this.buildOne(b, solid, glass, metal, roof, inner, sign);
     // Torres de iluminación de plataforma (una por puesto, en la esquina trasera).
@@ -182,7 +182,7 @@ export class Buildings {
   /** Densidad del bosque lejano (0..1) según el preset de calidad. */
   sceneryDensity = 1;
   buildScenery(bounds: { x0: number; x1: number; z0: number; z1: number }, town: { x: number; z: number }, layout?: Layout): void {
-    for (const c of [...this.scenery.children]) { (c as Mesh).geometry?.dispose(); this.scenery.remove(c); }
+    for (const c of [...this.scenery.children]) { (c as Mesh).geometry?.dispose(); if ((c as InstancedMesh).isInstancedMesh) (c as InstancedMesh).dispose(); this.scenery.remove(c); }
     const kind = this.terrain;
     // Árboles: copa + tronco en una sola geometría
     const tree = new GeoBuilder();

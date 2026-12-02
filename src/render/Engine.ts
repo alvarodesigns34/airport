@@ -21,6 +21,7 @@ export class Engine {
   scene = new Scene();
   rig: CameraRig;
   pipeline!: RenderPipeline;
+  private postNodes: Array<{ dispose(): void }> = [];
   quality: Quality;
   backend: 'webgpu' | 'webgl2' = 'webgl2';
   canvas: HTMLCanvasElement;
@@ -72,6 +73,11 @@ export class Engine {
 
   buildPipeline(): void {
     const q = this.quality;
+    // Al cambiar de preset se libera el pipeline anterior (render targets de la escena, bloom y AA).
+    for (const n of this.postNodes) n.dispose();
+    this.postNodes = [];
+    this.pipeline?.dispose();
+    this.bloomNode = null;
     const pipeline = new RenderPipeline(this.renderer);
     const scenePass = pass(this.scene, this.rig.camera);
     const color = scenePass.getTextureNode('output');
@@ -79,7 +85,7 @@ export class Engine {
     if (q.bloom) {
       const b = bloom(color, 0.5, 0.35, 0.9);
       b.setResolutionScale(q.bloomScale);
-      this.bloomNode = b;
+      this.bloomNode = b; this.postNodes.push(b);
       hdr = hdr.add(b.rgb);
     }
     // Gradación por hora/clima (en HDR): exposición, saturación, tinte y lift.
@@ -91,7 +97,9 @@ export class Engine {
     // Tonemapping y espacio de color antes del antialiasing (FXAA/SMAA trabajan en LDR).
     pipeline.outputColorTransform = false;
     const ldr = renderOutput(graded);
-    pipeline.outputNode = q.aa === 'fxaa' ? fxaa(ldr) : q.aa === 'smaa' ? smaa(ldr) : ldr;
+    const aa = q.aa === 'fxaa' ? fxaa(ldr) : q.aa === 'smaa' ? smaa(ldr) : ldr;
+    pipeline.outputNode = aa;
+    this.postNodes = [...this.postNodes, scenePass, ...('dispose' in aa ? [aa as unknown as { dispose(): void }] : [])];
     this.pipeline = pipeline;
   }
 

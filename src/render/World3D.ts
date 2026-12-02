@@ -1,4 +1,4 @@
-import { Mesh, type Object3D, Vector3 } from 'three';
+import { InstancedMesh, Mesh, type Object3D, Vector3 } from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { attribute, uniform } from 'three/tsl';
 import { GeoBuilder } from './procedural/geom';
@@ -122,7 +122,21 @@ export class World3D {
   dispose(): void {
     const s = this.engine.scene;
     for (const o of this.added) s.remove(o);
+    for (const p of this.pulses) { s.remove(p.mesh); p.mesh.geometry.dispose(); }
+    this.pulses = [];
     this.terrain.dispose();
+    this.surfaces.dispose();
+    // Geometrías y materiales de todo lo añadido (las texturas compartidas por caché global se conservan).
+    const geos = new Set<{ dispose(): void }>(), mats = new Set<{ dispose(): void }>();
+    for (const o of this.added) o.traverse((c) => {
+      const m = c as Mesh;
+      if (m.geometry) geos.add(m.geometry);
+      if (m.material) for (const mm of Array.isArray(m.material) ? m.material : [m.material]) mats.add(mm);
+      if ((c as InstancedMesh).isInstancedMesh) (c as InstancedMesh).dispose();
+    });
+    for (const g of geos) g.dispose();
+    for (const m of mats) m.dispose();
+    this.pulseMat.dispose();
     this.client.layoutSubs.clear();
   }
 
