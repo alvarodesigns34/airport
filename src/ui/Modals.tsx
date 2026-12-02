@@ -19,6 +19,7 @@ export function DayReport({ s }: { s: UiState }) {
     <div class="modal-bg" onClick={close}>
       <div class="modal" onClick={(e) => e.stopPropagation()}>
         <h2>{t('rep.title', { d: r.day % 365 + 1 })}</h2>
+        {r.stars ? <div class="daystars" aria-label={t('rep.stars')}>{[1, 2, 3].map((k) => <span key={k} class={k <= (r.stars ?? 0) ? 'on' : ''} style={{ animationDelay: `${0.15 + k * 0.22}s` }}>★</span>)}</div> : null}
         <p class="lead">{s.rival.lastMove ? `${s.rival.name}: ${t(s.rival.lastMove as Key)}` : ''}</p>
         <div class="stats">
           <div class="stat"><div class="k">{t('rep.pax')}</div><div class="v">{fmtNum(r.pax)}{d(r.pax, prev?.pax)}</div></div>

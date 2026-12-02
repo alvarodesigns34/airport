@@ -17,6 +17,7 @@ await page.screenshot({ path: `${out}/ui-menu.png` });
 console.info('menu ok');
 await page.getByText(/^Campaña|^Campaign/).first().click();
 await page.waitForTimeout(1500);
+await page.screenshot({ path: `${out}/ui-scenarios.png` });
 await page.getByText(/^Empezar|^Start/).first().click();
 await page.waitForTimeout(Number(arg('wait', '25000')));
 await page.screenshot({ path: `${out}/ui-game.png` });

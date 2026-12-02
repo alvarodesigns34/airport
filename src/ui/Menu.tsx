@@ -6,6 +6,7 @@ import { getSettings } from '../platform/settings';
 import { continueGame, newGame } from '../game/flow';
 import { Settings } from './Settings';
 import { MARGA, NADIA, TITO, Portrait } from './Characters';
+import { ScenarioArt } from './ScenarioArt';
 
 export function Menu() {
   const [view, setView] = useState<'main' | 'campaign' | 'sandbox' | 'settings'>('main');
@@ -31,7 +32,7 @@ export function Menu() {
           <div class="scen">
             {SCENARIO_ORDER.map((id, i) => {
               const locked = view === 'campaign' && i > unlocked;
-              return <button key={id} disabled={locked} class={pick === id ? 'on' : ''} onClick={() => setPick(id)}><span class="n">{t(`sc.${id}` as Key)}</span><span class="d">{locked ? t('menu.locked') : t(`sc.${id}.d` as Key)}</span></button>;
+              return <button key={id} disabled={locked} class={pick === id ? 'on' : ''} onClick={() => setPick(id)}><ScenarioArt id={id} />{view === 'campaign' && <span class="cstars">{i < unlocked ? '★★★' : locked ? '—' : '☆☆☆'}</span>}<span class="n">{t(`sc.${id}` as Key)}</span><span class="d">{locked ? t('menu.locked') : t(`sc.${id}.d` as Key)}</span></button>;
             })}
           </div>
           <div class="card" style={{ maxWidth: '760px' }}>
