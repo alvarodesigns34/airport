@@ -13,26 +13,31 @@ test('partida: autorizar aterrizaje, asignar puesto, rodaje y despegue con la UI
   const errs = collectErrors(page);
   await boot(page);
   await startCampaign(page);
-  await page.getByRole('button', { name: 'x10' }).click();
-  // 1. Autorizar aterrizaje desde la ficha
+  // 1. Autorizar aterrizaje desde la ficha (a x1: con render por software, x10 hace que el avión pase el punto de decisión antes del clic)
+  // Registro de mensajes de radio emitidos (independiente de cuánto dura el subtítulo en pantalla)
+  await page.evaluate(() => { const w = window as unknown as { __radio: string[] }; w.__radio = []; window.addEventListener('holdline-radio', (e) => w.__radio.push((e as CustomEvent<string>).detail)); });
+  const radio = () => page.evaluate(() => (window as unknown as { __radio: string[] }).__radio.join('\n'));
   const land = page.getByRole('button', { name: 'Autorizar aterrizaje' }).first();
   await land.click();
-  await expect(page.locator('.subtitle')).toContainText(/autorizado a aterrizar/, { timeout: 30_000 });
+  await page.getByRole('button', { name: 'x3' }).click();
+  await expect.poll(radio, { timeout: 30_000 }).toMatch(/autorizado a aterrizar/);
   // 2. Asignar puesto: seleccionar la ficha y tocar una etiqueta de puesto libre
   await page.getByRole('button', { name: 'Asignar puesto' }).first().click();
   const tag = page.locator('.standtag:not(.busy)').first();
   await tag.waitFor({ timeout: 30_000 });
   await tag.dispatchEvent('pointerdown');
-  await expect(page.locator('.subtitle')).toContainText(/ruede al puesto/, { timeout: 30_000 });
+  // El puesto queda asignado en la simulación (la radio puede estar ocupada por otros vuelos a x10)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __game: { client: { ui: { flights: Array<{ standName: string; cleared: { land: boolean } }> } } } }).__game.client.ui.flights.some((f) => f.cleared.land && f.standName !== '')), { timeout: 30_000 }).toBe(true);
   // 3. Rodaje cuando esté listo
   const taxi = page.getByRole('button', { name: 'Autorizar rodaje' }).first();
+  await page.getByRole('button', { name: 'x10' }).click();
   await taxi.waitFor({ timeout: 240_000 });
   await taxi.click();
   // 4. Despegue en el punto de espera
   const to = page.getByRole('button', { name: 'Autorizar despegue' }).first();
   await to.waitFor({ timeout: 240_000 });
   await to.click();
-  await expect(page.locator('.subtitle')).toContainText(/autorizado a despegar/, { timeout: 30_000 });
+  await expect.poll(radio, { timeout: 30_000 }).toMatch(/autorizado a despegar/);
   expect(errs).toEqual([]);
 });
 
@@ -84,7 +89,8 @@ test('guardado robusto: cierre brusco y continuar', async ({ browser }) => {
   await page.waitForTimeout(3000);
   // Autoguardado al ocultar la página (lo que hace iPadOS al salir al inicio)
   await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
-  await page.waitForTimeout(2500);
+  // Esperar a que el autoguardado esté realmente escrito en IndexedDB (en iPad es mucho más rápido).
+  await expect.poll(() => page.evaluate(() => new Promise<number>((res) => { const r = indexedDB.open('holdline', 1); r.onsuccess = () => { try { const q = r.result.transaction('saves', 'readonly').objectStore('saves').count(); q.onsuccess = () => res(q.result); } catch { res(0); } }; r.onerror = () => res(0); })), { timeout: 60_000 }).toBeGreaterThan(0);
   const page2 = await ctx.newPage();
   await page.close({ runBeforeUnload: false }); // cierre brusco
   await boot(page2);

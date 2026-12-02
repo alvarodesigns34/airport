@@ -5,6 +5,7 @@ import { session } from '../game/session';
 import { isDemo } from '../game/flow';
 import { CHARACTERS, Portrait, type CharId, type Mood } from './Characters';
 import type { UiState } from '../sim/uistate';
+import { ui, useStore } from './store';
 
 interface Line { id: number; who: CharId; mood: Mood; text: string; ttl: number }
 let nextId = 1;
@@ -34,6 +35,7 @@ export function advisorReact(events: SimEvent[], s: UiState | null): void {
 /** Burbuja de diálogo del personaje activo (abajo a la izquierda). */
 export function Advisor({ s }: { s: UiState }) {
   const [, force] = useState(0);
+  const u = useStore(ui);
   const [hiddenTut, setHiddenTut] = useState<string | null>(null);
   useEffect(() => { const f = () => force((x) => x + 1); subs.add(f); return () => { subs.delete(f); }; }, []);
   useEffect(() => {
@@ -46,7 +48,8 @@ export function Advisor({ s }: { s: UiState }) {
   if (queue.length) { const q = queue[0] as Line & { at?: number }; q.at ??= Date.now(); line = q; }
   else if (tut && hiddenTut !== tut.id) line = { who: 'marga', mood: 'talk', text: t(`tut.${tut.id}` as Key), key: tut.id };
   else if (offer && s.mode === 'campaign' && hiddenTut !== `o${offer.id}`) line = { who: 'nadia', mood: 'happy', text: t('adv.offer'), key: `o${offer.id}` };
-  if (!line) return null;
+  // En construcción no tapa la barra de herramientas.
+  if (!line || u.mode === 'build' || u.selected >= 0) return null;
   const ch = CHARACTERS[line.who];
   const dismiss = () => { if (queue.length) { queue.shift(); force((x) => x + 1); } else if (line?.key) setHiddenTut(line.key); };
   void session;

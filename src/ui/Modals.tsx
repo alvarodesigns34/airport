@@ -4,7 +4,7 @@ import type { UiState } from '../sim/uistate';
 import { cmd, session } from '../game/session';
 import { applyUpdateSafely } from '../game/flow';
 import { getSettings } from '../platform/settings';
-import { ui, useStore } from './store';
+import { Store, ui, useStore } from './store';
 
 export function DayReport({ s }: { s: UiState }) {
   const u = useStore(ui);
@@ -82,12 +82,17 @@ export function UpdateBanner() {
   return <div class="update-banner"><b>{t('upd.available')}</b><button class="btn small primary" onClick={() => void applyUpdateSafely()}>{t('upd.apply')}</button><button class="btn small" onClick={() => ui.set({ update: null })}>{t('upd.later')}</button></div>;
 }
 
+/** Subtítulos de radio: estado global (sobrevive a re-montajes del árbol de UI). */
+const radioStore = new Store<{ text: string | null; id: number }>({ text: null, id: 0 });
+let radioTimer = 0;
+window.addEventListener('holdline-radio', (e) => {
+  if (!getSettings().subtitles) return;
+  const id = radioStore.get().id + 1;
+  radioStore.set({ text: (e as CustomEvent<string>).detail, id });
+  clearTimeout(radioTimer); radioTimer = window.setTimeout(() => { if (radioStore.get().id === id) radioStore.set({ text: null }); }, 3200);
+});
+
 export function Subtitles() {
-  const [text, setText] = useState<string | null>(null);
-  useEffect(() => {
-    let timer = 0;
-    const h = (e: Event) => { if (!getSettings().subtitles) return; setText((e as CustomEvent<string>).detail); clearTimeout(timer); timer = window.setTimeout(() => setText(null), 3200); };
-    window.addEventListener('holdline-radio', h); return () => window.removeEventListener('holdline-radio', h);
-  }, []);
-  return text ? <div class="subtitle"><span style={{ color: "var(--amber)", fontWeight: 700 }}>RADIO · </span>{text}</div> : null;
+  const r = useStore(radioStore);
+  return r.text ? <div class="subtitle"><span style={{ color: 'var(--amber)', fontWeight: 700 }}>RADIO · </span>{r.text}</div> : null;
 }
