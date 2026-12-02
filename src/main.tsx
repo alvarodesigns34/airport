@@ -40,7 +40,8 @@ async function shotMode(): Promise<void> {
     game.onFramesDone = () => { document.body.dataset.ready = '1'; };
     setTimeout(() => { game.client.setSpeed(1); game.start(); }, Number(params.get('delay') ?? '0'));
   };
-  game.client.newGame(scenario, Number(params.get('seed') ?? '20261201'), 'campaign');
+  const showcase = (window as unknown as { __showcase?: string }).__showcase;
+  if (showcase) game.client.load(showcase); else game.client.newGame(scenario, Number(params.get('seed') ?? '20261201'), 'campaign');
 }
 
 const progress = (p: number) => { const el = document.getElementById('splash-progress'); if (el) el.style.transform = `scaleX(${p})`; };

@@ -97,7 +97,7 @@ export class Surfaces {
     this.asphaltMat.polygonOffset = true; this.asphaltMat.polygonOffsetFactor = -1; this.asphaltMat.polygonOffsetUnits = -2;
     this.concreteMat = new MeshStandardNodeMaterial();
     // Losas de hormigón con juntas cada 5 m
-    const joints = smoothstep(0.03, 0.0, positionWorld.x.div(5).fract().sub(0.5).abs().sub(0.47)).max(smoothstep(0.03, 0.0, positionWorld.z.div(5).fract().sub(0.5).abs().sub(0.47)));
+    const joints = smoothstep(0.47, 0.495, positionWorld.x.div(5).fract().sub(0.5).abs()).max(smoothstep(0.47, 0.495, positionWorld.z.div(5).fract().sub(0.5).abs()));
     this.concreteMat.colorNode = snowMix(vec3(0.33, 0.325, 0.31).mul(n1.mul(0.25).add(0.85)).mul(n2.mul(0.15).add(0.92)).mul(float(1).sub(joints.mul(0.35))).mul(wetDark));
     this.concreteMat.roughnessNode = mix(float(0.82), float(0.22), this.wet);
     this.concreteMat.polygonOffset = true; this.concreteMat.polygonOffsetFactor = -1; this.concreteMat.polygonOffsetUnits = -1;

@@ -37,7 +37,7 @@ export class Buildings {
     // Vidrio: muro cortina con montantes; de noche se ilumina el interior.
     this.matGlass = new MeshStandardNodeMaterial();
     const u = uv();
-    const mull = smoothstep(0.06, 0.0, abs(u.x.div(3).fract().sub(0.5)).sub(0.46)).max(smoothstep(0.08, 0.0, abs(u.y.div(4).fract().sub(0.5)).sub(0.44)));
+    const mull = smoothstep(0.44, 0.48, abs(u.x.div(3).fract().sub(0.5))).max(smoothstep(0.42, 0.47, abs(u.y.div(3.8).fract().sub(0.5))));
     const lit = smoothstep(0.35, 0.65, texture(noise, u.mul(vec3(0.05, 0.13, 0).xy)).a);
     this.matGlass.colorNode = mix(vec3(0.05, 0.08, 0.1), vec3(0.18, 0.19, 0.2), mull);
     this.matGlass.roughnessNode = select(mull.greaterThan(0.5), float(0.5), float(0.06));
@@ -52,6 +52,13 @@ export class Buildings {
     for (const grp of [this.group, this.interior, this.roofs]) for (const c of [...grp.children]) { (c as Mesh).geometry?.dispose(); grp.remove(c); }
     const solid = new GeoBuilder(), glass = new GeoBuilder(), metal = new GeoBuilder(), roof = new GeoBuilder(), inner = new GeoBuilder(), sign = new GeoBuilder();
     for (const b of layout.buildings) this.buildOne(b, solid, glass, metal, roof, inner, sign);
+    // Torres de iluminación de plataforma (una por puesto, en la esquina trasera).
+    for (const st of layout.stands) {
+      const c = Math.cos(st.heading), sn = Math.sin(st.heading); const lx = 20, lz = 22;
+      const x = st.x + lx * c + lz * sn, z = st.z - lx * sn + lz * c;
+      metal.cylinder(x, 0, z, 0.35, 20, 6, [0.55, 0.56, 0.58]);
+      metal.box(x, 20, z, 3.2, 0.9, 1.0, st.heading, [0.25, 0.26, 0.28]);
+    }
     const add = (gb: GeoBuilder, mat: MeshStandardNodeMaterial, key: string, grp: Group, shadow = true) => {
       if (gb.empty) return; const g = gb.build(); ledger.geometry(key, g);
       const m = new Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; grp.add(m);
@@ -173,8 +180,8 @@ export class Buildings {
   }
 
   /** Vegetación, pueblo y valla perimetral (decorado instanciado). */
-  buildScenery(bounds: { x0: number; x1: number; z0: number; z1: number }, town: { x: number; z: number }): void {
-    for (const c of [...this.scenery.children]) this.scenery.remove(c);
+  buildScenery(bounds: { x0: number; x1: number; z0: number; z1: number }, town: { x: number; z: number }, layout?: Layout): void {
+    for (const c of [...this.scenery.children]) { (c as Mesh).geometry?.dispose(); this.scenery.remove(c); }
     const kind = this.terrain;
     // Árboles: copa + tronco en una sola geometría
     const tree = new GeoBuilder();
@@ -188,10 +195,21 @@ export class Buildings {
     let s = 12345; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
     const m = new Matrix4(), q = new Quaternion(), e = new Euler(), v = new Vector3(), sc = new Vector3();
     let n = 0;
-    for (let tries = 0; tries < count * 6 && n < count; tries++) {
-      const x = (rnd() - 0.5) * 14000, z = (rnd() - 0.5) * 14000;
+    const blocked = (x: number, z: number): boolean => {
+      if (!layout) return false;
+      for (const r of layout.runways) if (Math.abs(z - r.az) < 200 && x > Math.min(r.ax, r.bx) - 500 && x < Math.max(r.ax, r.bx) + 500) return true;
+      for (const b of layout.buildings) if (Math.abs(x - b.x) < b.w / 2 + 30 && Math.abs(z - b.z) < b.d / 2 + 30) return true;
+      for (const s2 of layout.stands) if (Math.hypot(x - s2.x, z - s2.z) < 60) return true;
+      for (const t of layout.taxiways) { const dx = t.bx - t.ax, dz = t.bz - t.az; const l2 = dx * dx + dz * dz || 1; const u = Math.max(0, Math.min(1, ((x - t.ax) * dx + (z - t.az) * dz) / l2)); if (Math.hypot(t.ax + dx * u - x, t.az + dz * u - z) < 45) return true; }
+      return false;
+    };
+    for (let tries = 0; tries < count * 8 && n < count; tries++) {
+      const near = tries % 3 === 0;
+      const x = (rnd() - 0.5) * (near ? 5200 : 14000), z = (rnd() - 0.5) * (near ? 3000 : 14000) + (near ? 100 : 0);
       const inAirport = x > bounds.x0 - 150 && x < bounds.x1 + 150 && z > bounds.z0 - 150 && z < bounds.z1 + 150;
-      if (inAirport || isWater(kind, x, z)) continue;
+      if (isWater(kind, x, z) || blocked(x, z)) continue;
+      // Dentro del recinto: solo bosquetes dispersos lejos de la zona operativa.
+      if (inAirport && (Math.abs(z) < 320 || rnd() < 0.55)) continue;
       // Agrupar en bosquetes
       const cluster = Math.sin(x * 0.004) * Math.cos(z * 0.0037) + Math.sin(x * 0.0011 + z * 0.0009);
       if (cluster < 0.35) continue;

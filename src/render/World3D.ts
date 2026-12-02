@@ -18,6 +18,9 @@ import { Surfaces } from './world/Surfaces';
 import { Terrain } from './world/Terrain';
 import { GroundLife } from './world/GroundLife';
 import { Weather } from './world/Weather';
+import { GroundGlow } from './world/GroundGlow';
+import { L_LANDING, L_TAXI } from '../sim/systems/flights';
+import { SPECS } from './procedural/aircraftGeo';
 
 const AIRPORT_NAMES: Record<ScenarioId, string> = { valle: 'Valle Alto', isla: 'Isla Coralina', dunas: 'Dunas de Sal', fiordo: 'Fiordo Norte', bahia: 'Bahía Metrópolis' };
 
@@ -30,6 +33,7 @@ export class World3D {
   aircraft = new AircraftLayer();
   life: GroundLife;
   weather = new Weather();
+  glow = new GroundGlow();
   road: Array<[number, number]> = [];
   dynLights = new LightSprites(4096, 'dynLights');
   staticLights = new LightSprites(6000, 'staticLights');
@@ -53,7 +57,7 @@ export class World3D {
     tr('a');
     this.atmos = new Atmosphere(engine);
     tr('atmos');
-    this.terrain = new Terrain(sc.terrain, engine.quality.terrainRes);
+    this.terrain = new Terrain(sc.terrain, engine.quality.terrainRes, sc.bounds);
     tr('terrain');
     this.buildings = new Buildings(sc.terrain, AIRPORT_NAMES[scenario]);
     tr('buildings');
@@ -71,8 +75,8 @@ export class World3D {
     // Carretera de acceso: bordillo de la terminal → aparcamiento → límite → pueblo.
     this.road = [[-60, 245], [60, 245], [60, 330], [60, sc.bounds.z1 + 150], [sc.town.x * 0.5, sc.bounds.z1 + 400], [sc.town.x, sc.town.z]];
     this.life = new GroundLife(this.road);
-    s.add(this.life.root, this.weather.mesh);
-    this.added.push(this.life.root, this.weather.mesh);
+    s.add(this.life.root, this.weather.mesh, this.glow.mesh);
+    this.added.push(this.life.root, this.weather.mesh, this.glow.mesh);
     this.surfaces.road = this.road;
     this.buildings.buildScenery(sc.bounds, sc.town);
     tr('scenery');
@@ -87,6 +91,7 @@ export class World3D {
     this.surfaces.rebuild(l); tr('surfaces');
     this.buildings.rebuild(l); tr('buildings');
     this.buildStaticLights(l); tr('lights');
+    const sc = SCENARIOS[this.client.scenario ?? 'valle']; this.buildings.buildScenery(sc.bounds, sc.town, l);
   }
 
   /** Balizamiento: bordes de pista, umbrales, fin de pista, eje y bordes de rodaje, focos de plataforma. */
@@ -205,13 +210,32 @@ export class World3D {
       }
     }
     // Focos de plataforma (siempre que sea de noche)
-    if (night > 0.3 && this.layout) for (const s of this.layout.stands) L.add(s.x, 18, s.z, 2.4 * night, 2.2 * night, 1.8 * night, 1.6);
+    if (night > 0.3 && this.layout) for (const s of this.layout.stands) { const c = Math.cos(s.heading), sn = Math.sin(s.heading); L.add(s.x + 20 * c + 22 * sn, 20.2, s.z - 20 * sn + 22 * c, 4 * night, 3.6 * night, 2.9 * night, 2.2); }
     L.end();
     const D = this.dynLights; D.begin();
     this.aircraft.update(this.client, now, dt, D);
     this.life.update(this.client, this.aircraft.poses, now, dt, D, night);
     D.end();
     this.weather.update(rig.target, rig.distance, rain, snow, wx?.windFrom ?? 0, wx?.windKt ?? 0, night);
+    // Charcos de luz nocturnos (más intensos con suelo mojado: reflejo difuso).
+    const G = this.glow; G.begin();
+    if (night > 0.15 && this.layout) {
+      const k = night * (1 + wet * 0.6);
+      for (const st of this.layout.stands) G.add(st.x, st.z, 52, 52, 0, 0.2 * k, 0.15 * k, 0.08 * k);
+      for (const b of this.layout.buildings) {
+        if (b.kind === 'terminal') { G.add(b.x, b.z - b.d / 2 - 10, b.w * 1.2, 34, b.rot, 0.24 * k, 0.17 * k, 0.09 * k); G.add(b.x, b.z + b.d / 2 + 12, b.w * 1.1, 30, b.rot, 0.2 * k, 0.15 * k, 0.08 * k); }
+        else if (b.kind === 'car_park') G.add(b.x, b.z, b.w * 1.1, b.d * 1.1, b.rot, 0.13 * k, 0.11 * k, 0.07 * k);
+        else G.add(b.x, b.z, b.w * 1.3, b.d * 1.3, b.rot, 0.12 * k, 0.1 * k, 0.07 * k);
+      }
+      if (ui?.infra.runway_lights) for (const r of this.layout.runways) { const len = Math.hypot(r.bx - r.ax, r.bz - r.az); G.add((r.ax + r.bx) / 2, (r.az + r.bz) / 2, r.width + 18, len, Math.atan2(r.bx - r.ax, r.bz - r.az), 0.05 * k, 0.05 * k, 0.045 * k); }
+    }
+    for (const p of this.aircraft.poses) {
+      if (!(p.lights & (L_LANDING | L_TAXI)) || p.y > 120) continue;
+      const sp = SPECS[p.fam]; const kk = (p.lights & L_LANDING ? 0.9 : 0.45) * Math.max(0.25, night) * (1 - Math.min(1, p.y / 120));
+      const ahead = p.lights & L_LANDING ? 70 : 28;
+      G.add(p.x + Math.sin(p.hdg) * (sp.len * 0.5 + ahead * 0.5 + p.y * 0.5), p.z + Math.cos(p.hdg) * (sp.len * 0.5 + ahead * 0.5 + p.y * 0.5), 18 + p.y * 0.2, ahead + p.y * 0.4, p.hdg, kk, kk * 0.97, kk * 0.9);
+    }
+    G.end();
   }
 
   get focusPoint(): Vector3 { return this.engine.rig.target; }

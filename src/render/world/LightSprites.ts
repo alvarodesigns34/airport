@@ -13,7 +13,7 @@ export class LightSprites {
   private aPos: InstancedBufferAttribute; private aCol: InstancedBufferAttribute; private aSize: InstancedBufferAttribute;
   n = 0;
   readonly cap: number;
-  minPx = uniform(0.0016);
+  minPx = uniform(0.0042);
   constructor(cap: number, key: string) {
     this.cap = cap;
     this.pos = new Float32Array(cap * 3); this.col = new Float32Array(cap * 3); this.size = new Float32Array(cap);

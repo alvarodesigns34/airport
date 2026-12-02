@@ -1,6 +1,6 @@
 import { BackSide, Color, DirectionalLight, Fog, HemisphereLight, Mesh, Object3D, Scene, SphereGeometry, Vector3 } from 'three';
 import { MeshBasicNodeMaterial, PMREMGenerator, type WebGPURenderer } from 'three/webgpu';
-import { dot, max, mix, normalize, positionLocal, pow, smoothstep as sstep, uniform } from 'three/tsl';
+import { dot, max, mix, normalize, positionLocal, pow, smoothstep as sstep, uniform, vec4 } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { clamp, lerp, smoothstep } from '../../core/math';
 import type { Engine } from '../Engine';
@@ -10,8 +10,8 @@ export interface AtmosState { minuteOfDay: number; dayOfYear: number; latitude: 
 const c = (hex: string) => new Color(hex);
 /** Paleta por elevación solar (grados). Interpolada. */
 const KEYS: Array<{ e: number; sun: Color; sunI: number; sky: Color; ground: Color; hemiI: number; fog: Color; exp: number; sat: number; tint: Color }> = [
-  { e: -18, sun: c('#9fb4ff'), sunI: 0.16, sky: c('#0d1a33'), ground: c('#07090c'), hemiI: 0.32, fog: c('#0b1322'), exp: 1.35, sat: 0.8, tint: c('#c9d6ff') },
-  { e: -6, sun: c('#ff8a5c'), sunI: 0.2, sky: c('#2a3a66'), ground: c('#14110f'), hemiI: 0.4, fog: c('#3a3e58'), exp: 1.25, sat: 0.9, tint: c('#e4d8ff') },
+  { e: -18, sun: c('#a9bfff'), sunI: 0.55, sky: c('#1d3160'), ground: c('#0c0f14'), hemiI: 0.75, fog: c('#121d33'), exp: 1.55, sat: 0.85, tint: c('#c9d6ff') },
+  { e: -6, sun: c('#ffa06e'), sunI: 0.5, sky: c('#4a5a8e'), ground: c('#1c1812'), hemiI: 0.7, fog: c('#5a5470'), exp: 1.4, sat: 0.95, tint: c('#f0dcff') },
   { e: 2, sun: c('#ff9a55'), sunI: 1.6, sky: c('#8fa3c7'), ground: c('#3b2f25'), hemiI: 0.55, fog: c('#d9a27f'), exp: 1.05, sat: 1.08, tint: c('#fff0e0') },
   { e: 10, sun: c('#ffc890'), sunI: 2.6, sky: c('#9ec0e8'), ground: c('#4a4336'), hemiI: 0.6, fog: c('#c7c9cf'), exp: 1.0, sat: 1.05, tint: c('#fff7ee') },
   { e: 35, sun: c('#fff2e0'), sunI: 3.2, sky: c('#a9cdf3'), ground: c('#4f4a3e'), hemiI: 0.65, fog: c('#bfd0e2'), exp: 0.95, sat: 1.0, tint: c('#ffffff') },
@@ -34,12 +34,17 @@ export class Atmosphere {
   private target = new Object3D();
   private envRT: ReturnType<PMREMGenerator['fromScene']> | null = null;
   nightFactor = 0;
+  skyGain = uniform(0.6);
 
   constructor(private engine: Engine) {
     const scene = engine.scene;
     this.sky = new SkyMesh();
     this.sky.scale.setScalar(45000);
     this.sky.turbidity.value = 3; this.sky.rayleigh.value = 1.6; this.sky.mieCoefficient.value = 0.004; this.sky.mieDirectionalG.value = 0.82;
+    // Ganancia del cielo: el modelo Preetham es mucho más brillante que la escena iluminada.
+    const mat = this.sky.material as unknown as { colorNode: ReturnType<typeof vec4> };
+    const orig = mat.colorNode;
+    mat.colorNode = vec4(orig.rgb.mul(this.skyGain), 1);
     scene.add(this.sky);
     // Entorno para reflejos PBR: gradiente propio (cielo/horizonte/suelo + sol), de brillo controlado.
     const dir = normalize(positionLocal);
@@ -120,6 +125,7 @@ export class Atmosphere {
     this.sky.rayleigh.value = lerp(1.4, 0.6, overcast) + (e < 8 ? 0.8 : 0);
     this.sky.cloudCoverage.value = clamp(0.25 + st.cloud * 0.7, 0, 1);
     this.sky.cloudDensity.value = 0.35 + overcast * 0.5;
+    this.skyGain.value = lerp(0.42, 0.62, smoothstep(0, 25, e)) * (1 - overcast * 0.3);
     // Niebla de profundidad
     const fogCol = a.fog.clone().lerp(b.fog, t).lerp(c(st.sand > 0.2 ? '#c8a878' : '#9aa1a8'), overcast * 0.7);
     this.fog.color.copy(fogCol);

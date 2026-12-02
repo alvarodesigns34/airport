@@ -8,10 +8,15 @@ export interface ShotSpec { minute: number; doy: number; weather: { cloud?: numb
 
 /** Escenas de referencia fijas para las capturas de autocrítica. */
 export const REFERENCE_SHOTS: Record<string, ShotSpec> = {
-  dawn: { minute: 7 * 60 + 5, doy: 120, weather: { cloud: 0.15, rain: 0, fog: 0.15 }, cam: { x: 40, z: 110, yaw: -0.75, pitch: 0.42, dist: 520 } },
-  noon: { minute: 13 * 60, doy: 170, weather: { cloud: 0.25, rain: 0 }, cam: { x: 0, z: 120, yaw: -0.4, pitch: 0.82, dist: 760 } },
-  dusk: { minute: 20 * 60 + 50, doy: 170, weather: { cloud: 0.3, rain: 0 }, cam: { x: -30, z: 140, yaw: 2.4, pitch: 0.36, dist: 430 } },
-  nightrain: { minute: 23 * 60 + 10, doy: 300, weather: { cloud: 0.9, rain: 0.85, storm: 0.2 }, cam: { x: 0, z: 140, yaw: -0.55, pitch: 0.5, dist: 360 } },
+  // Amanecer despejado: contraluz cálido desde el este, sol bajo visible, sombras largas.
+  dawn: { minute: 6 * 60 + 55, doy: 120, weather: { cloud: 0.2, rain: 0, fog: 0.04 }, cam: { x: 20, z: 150, yaw: -1.25, pitch: 0.2, dist: 330 } },
+  // Mediodía: vista de gestión típica, alta y legible.
+  noon: { minute: 13 * 60, doy: 170, weather: { cloud: 0.25, rain: 0 }, cam: { x: 10, z: 140, yaw: -0.5, pitch: 0.62, dist: 480 } },
+  // Atardecer: mirando a poniente con el cielo encendido.
+  dusk: { minute: 20 * 60 + 5, doy: 170, weather: { cloud: 0.35, rain: 0 }, cam: { x: -10, z: 160, yaw: 1.9, pitch: 0.22, dist: 330 } },
+  // Noche con lluvia: balizas, focos y reflejos en el suelo mojado.
+  termnight: { minute: 23 * 60, doy: 300, weather: { cloud: 0.5, rain: 0 }, cam: { x: 0, z: 240, yaw: -0.3, pitch: 0.2, dist: 140 } },
+  nightrain: { minute: 23 * 60 + 10, doy: 300, weather: { cloud: 0.9, rain: 0.8, storm: 0.15 }, cam: { x: 0, z: 140, yaw: -0.55, pitch: 0.34, dist: 300 } },
 };
 
 export class Game {

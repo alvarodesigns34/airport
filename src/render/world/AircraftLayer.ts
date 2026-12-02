@@ -58,7 +58,7 @@ export class AircraftLayer {
     col = select(isP(7), cAcc, col);
     col = select(windowMask, vec3(0.03, 0.035, 0.045), col);
     // Líneas de panel sutiles
-    const panel = smoothstep(0.02, 0.0, abs(p.z.div(1.6).fract().sub(0.5)).sub(0.48)).mul(0.08);
+    const panel = smoothstep(0.47, 0.495, abs(p.z.div(1.6).fract().sub(0.5))).mul(0.12);
     col = col.mul(float(1).sub(panel));
     const m = new MeshStandardNodeMaterial();
     m.colorNode = col;

@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Mesh, PlaneGeometry } from 'three';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
-import { abs, clamp, float, mix, normalWorld, positionWorld, smoothstep, texture, transformNormalToView, uniform, vec2, vec3, sin, time, max } from 'three/tsl';
+import { abs, clamp, float, mix, normalWorld, positionWorld, smoothstep, texture, transformNormalToView, uniform, vec2, vec3, sin, time, max, min, select } from 'three/tsl';
 import { heightAt, SEA_LEVEL, type TerrainKind } from '../../sim/terrain';
 import { ledger } from '../ledger';
 import { getNoiseTexture } from '../procedural/textures';
@@ -17,7 +17,7 @@ const PAL: Record<TerrainKind, { grassA: [number, number, number]; grassB: [numb
 export class Terrain {
   inner: Mesh; outer: Mesh; water: Mesh | null = null;
   snow = uniform(0); wet = uniform(0);
-  constructor(public kind: TerrainKind, res: number) {
+  constructor(public kind: TerrainKind, res: number, private bounds: { x0: number; x1: number; z0: number; z1: number }) {
     const mat = this.material();
     this.inner = this.makeGrid(7200, res, 0, 'terrain-inner', 0);
     this.inner.material = mat; this.inner.receiveShadow = true;
@@ -57,8 +57,28 @@ export class Terrain {
     const inStrip = smoothstep(float(140), float(110), abs(wp.z)).mul(smoothstep(float(1500), float(1350), abs(wp.x)));
     const mow = smoothstep(0.3, 0.7, sin(wp.x.mul(0.105)).mul(0.5).add(0.5));
     col = mix(col, col.mul(mix(0.92, 1.07, mow)).mul(vec3(0.95, 1.04, 0.92)), inStrip.mul(this.kind === 'desert' ? 0 : 1));
-    // Roca en pendientes y nieve en cumbres
     const slope = float(1).sub(normalWorld.y);
+    // Mosaico agrícola fuera del recinto: parcelas con cultivos, surcos y setos en los lindes.
+    if (this.kind !== 'desert') {
+      const B = this.bounds;
+      const inX = smoothstep(float(B.x0 - 260), float(B.x0 - 60), wp.x).mul(smoothstep(float(B.x1 + 260), float(B.x1 + 60), wp.x));
+      const inZ = smoothstep(float(B.z0 - 260), float(B.z0 - 60), wp.z).mul(smoothstep(float(B.z1 + 260), float(B.z1 + 60), wp.z));
+      const outside = float(1).sub(inX.mul(inZ));
+      const size = vec2(210, 150);
+      const cell = wp.xz.div(size).floor();
+      const rnd = texture(noise, cell.mul(1 / 61).add(0.37)).a;
+      const rnd2 = texture(noise, cell.mul(1 / 43).add(0.11)).r;
+      const local = wp.xz.div(size).fract();
+      const crop = mix(mix(vec3(0.17, 0.24, 0.07), vec3(0.42, 0.36, 0.15), smoothstep(0.35, 0.55, rnd)), mix(vec3(0.2, 0.14, 0.08), vec3(0.24, 0.3, 0.11), smoothstep(0.45, 0.6, rnd2)), smoothstep(0.55, 0.7, rnd));
+      const rows = sin(select(rnd2.greaterThan(0.5), local.x, local.y).mul(size.x.div(2.4)).mul(6.283)).mul(0.07).add(1);
+      const edge = min(min(local.x, float(1).sub(local.x)).mul(size.x), min(local.y, float(1).sub(local.y)).mul(size.y));
+      const hedge = smoothstep(4.0, 1.5, edge).mul(smoothstep(0.3, 0.6, rnd2.add(0.2)));
+      const flat = smoothstep(0.08, 0.03, slope);
+      const fieldMask = outside.mul(flat).mul(this.kind === 'island' || this.kind === 'bay' ? 0.6 : 0.9);
+      col = mix(col, crop.mul(rows).mul(fine.mul(0.2).add(0.9)), fieldMask);
+      col = mix(col, vec3(0.04, 0.07, 0.025), hedge.mul(fieldMask));
+    }
+    // Roca en pendientes y nieve en cumbres
     col = mix(col, vec3(...p.rock).mul(mid.add(0.6)), smoothstep(0.18, 0.35, slope));
     const snowLine = this.kind === 'fjord' ? 260 : this.kind === 'valley' ? 650 : 99999;
     const peaks = smoothstep(float(snowLine), float(snowLine + 220), wp.y.add(mid.mul(120)));
