@@ -201,7 +201,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px;
 .mbtn { height: 64px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); text-align: left; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; font-size: 18px; font-weight: 700; max-width: 420px; transition: transform .15s var(--ease), border-color .2s; }
 .mbtn:active { transform: scale(.98); }
 .mbtn.primary { background: var(--amber); color: #121212; border-color: var(--amber); }
-.mbtn small { font-weight: 500; font-size: 13px; color: var(--muted); }
+.mbtn small { font-weight: 500; font-size: 13px; color: var(--muted); margin-left: 16px; text-align: right; max-width: 62%; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .mbtn.primary small { color: #3a2a00; }
 .scen { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-width: 760px; }
 .scen button { border-radius: 12px; border: 1px solid var(--line); background: var(--surface); padding: 12px; text-align: left; min-height: 120px; display: flex; flex-direction: column; gap: 6px; }

@@ -16,7 +16,7 @@ Antes de declarar nada terminado: releer entero y contar casillas sin marcar.
 - [ ] La PWA se instala, funciona offline, se actualiza con aviso y confirmación, guarda y carga de forma robusta (probado con cierre brusco), y muestra su versión y hash.
   - Estado parcial: `npm run pwa` verifica offline, aviso, que recargar sin confirmar mantiene el código viejo y que confirmar carga el nuevo; e2e de cierre brusco; versión y hash en menú y Ajustes. Falta: instalación real desde Safari en iPad.
 - [ ] El despliegue a GitHub Pages es automático en cada push a `main`, y la URL pública carga y es jugable.
-  - Estado parcial: workflow listo; falta que el dueño active Pages (Settings → Pages → GitHub Actions) y fusionar a `main`.
+  - Estado parcial: Pages activado por el dueño; el despliegue #4 (b8c15b7) terminó en verde y https://alvarodesigns34.github.io/airport/ responde 200, sirve `version.json` 0.1.0 y carga el menú con el Service Worker registrado y sin errores de consola (Chromium headless). Falta pasar el e2e de partida completa contra la URL pública.
 - [x] Tests en verde, sin errores ni warnings en consola, sin placeholders ni TODOs.
   - Evidencia: `npm run check` 15/15, `npm run e2e` 10/10 (falla con cualquier error o aviso de consola salvo los mensajes de rendimiento del driver SwiftShader listados en `e2e/helpers.ts`), detector de placeholders sin hallazgos.
 - [ ] Español e inglés completos, opciones gráficas, de audio y de controles completas.
