@@ -56,8 +56,9 @@ export class Sim {
         self.w.money += amount; self.w.ledgerToday.income[cat] = (self.w.ledgerToday.income[cat] ?? 0) + amount;
         if (x !== undefined && z !== undefined && amount >= 50) self.events.push({ k: 'money', x, z, v: Math.round(amount) });
       },
-      spend: (cat, amount) => {
+      spend: (cat, amount, purchase) => {
         if (self.w.sandbox.infiniteMoney) return true;
+        if (purchase && self.w.money < amount) return false;
         self.w.money -= amount; self.w.ledgerToday.expense[cat] = (self.w.ledgerToday.expense[cat] ?? 0) + amount; return true;
       },
       rebuildGraph: () => self.rebuildGraph(),
@@ -259,7 +260,7 @@ export class Sim {
         if (w.phase < minPhase[cmd.role]) return { ok: false, reason: 'locked' };
         const salary = this.marketSalary(cmd.role, cmd.skill);
         const fee = salary * 5;
-        if (!c.spend('hiring', fee)) return { ok: false, reason: 'money' };
+        if (!c.spend('hiring', fee, true)) return { ok: false, reason: 'money' };
         const id = (w.flags.nextStaff = (w.flags.nextStaff ?? 0) + 1);
         w.staff.push({ id, role: cmd.role, name: STAFF_NAMES[(id * 7 + cmd.skill) % STAFF_NAMES.length]!, skill: cmd.skill, salary, morale: 0.75, hiredDay: w.stats.day });
         return { ok: true, cost: fee };

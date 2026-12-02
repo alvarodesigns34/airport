@@ -56,9 +56,9 @@ Cada fase introduce mecánicas NUEVAS, no solo números mayores. El paso de fase
 |---|---|---|---|
 | 1 Aeródromo | Avioneta (4), turbohélice regional (48–70) | Control manual completo, puestos en plataforma, terminal mínima (facturación, sala, cafetería, aseos), depósito de combustible y cisterna, hangar | 120 pax/día, reputación ≥ 45, un contrato cumplido 3 días |
 | 2 Regional | Reactor regional (76–100), jet privado | Aerolínea low-cost, control de seguridad (colas), equipajes, ILS (baja visibilidad), balizamiento y operaciones nocturnas, ampliación de pista, jefe de rampa | 600 pax/día, reputación ≥ 55, ILS + balizamiento |
-| 3 Nacional | Narrowbody (150–220) | Pasarelas (fingers), varias terminales, controladores IA contratables, sindicatos (moral, huelgas), quejas por ruido (curvas de ruido sobre el pueblo) | 2.500 pax/día, reputación ≥ 65, especialización elegida |
-| 4 Internacional | Widebody (300–400), carguero | Aduanas/inmigración, duty free, terminal de carga, pistas reforzadas (PCN), slots | 8.000 pax/día, reputación ≥ 72 |
-| 5 Hub | Dos pisos (500+) | Pasajeros en conexión (ventanas de conexión), alianzas, segunda pista paralela, conexión ferroviaria, megaterminal | Fin de campaña del escenario: objetivo propio de cada mapa |
+| 3 Nacional | Narrowbody (150–220) | Pasarelas (fingers), varias terminales, controladores IA contratables, sindicatos (moral, huelgas), quejas por ruido (curvas de ruido sobre el pueblo) | 2.000 pax/día, reputación ≥ 65, especialización elegida |
+| 4 Internacional | Widebody (300–400), carguero | Aduanas/inmigración, duty free, terminal de carga, pistas reforzadas (PCN), slots | 5.000 pax/día, reputación ≥ 72 (segunda pista disponible desde esta fase) |
+| 5 Hub | Dos pisos (500+) | Pasajeros en conexión (ventanas de conexión), alianzas, conexión ferroviaria, megaterminal | Fin de campaña del escenario: objetivo propio de cada mapa |
 
 ## 6. Especializaciones (fase 3+, en tensión)
 Se elige una primaria (y en fase 5 una secundaria con penalización). Cada una aporta multiplicadores, edificios exclusivos y **cierra puertas**:

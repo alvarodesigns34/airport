@@ -31,12 +31,12 @@ export const PHASE_REQ: Record<number, ObjDef[]> = {
     { id: 'p.ils', kind: 'phase', target: () => 2, value: (w) => (w.infra.ils_cat1 ? 1 : 0) + (w.infra.runway_lights ? 1 : 0), reward: 0 },
   ],
   3: [
-    { id: 'p.pax', kind: 'phase', target: () => 2500, value: pax, reward: 0 },
+    { id: 'p.pax', kind: 'phase', target: () => 2000, value: pax, reward: 0 },
     { id: 'p.rep', kind: 'phase', target: () => 65, value: (w) => Math.round(w.reputation), reward: 0 },
     { id: 'p.spec', kind: 'phase', target: () => 1, value: (w) => (w.spec.primary ? 1 : 0), reward: 0 },
   ],
   4: [
-    { id: 'p.pax', kind: 'phase', target: () => 8000, value: pax, reward: 0 },
+    { id: 'p.pax', kind: 'phase', target: () => 5000, value: pax, reward: 0 },
     { id: 'p.rep', kind: 'phase', target: () => 72, value: (w) => Math.round(w.reputation), reward: 0 },
   ],
   5: [],

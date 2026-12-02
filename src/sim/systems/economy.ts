@@ -46,6 +46,13 @@ export function closeDay(ctx: Ctx): DayReport {
   const target = clamp(sat * 0.55 + otp * 100 * 0.35 + 10 - st.goAroundsDay * 0.8 - st.incidentsDay * 3 - noisePen, 0, 100);
   w.reputation = clamp(w.reputation + (target + (w.achievements.includes('perk_rep') ? 3 : 0) - w.reputation) * 0.25, 0, 100);
 
+  // Aerolíneas que se fueron: a los 10 días vuelven si la reputación lo merece (nunca un aeropuerto sin salida).
+  for (const a of w.airlines) {
+    if (a.leftDay < 0 || st.day - a.leftDay < 10 || w.reputation < 45) continue;
+    const def = AIRLINE_BY_ID[a.id]!;
+    a.leftDay = -1; a.sat = 50; a.warned = 0; a.active = def.phase <= w.phase;
+    ctx.notice('n.airlineBack', { airline: def.name }, 'good');
+  }
   // Aerolíneas descontentas avisan y se van.
   for (const a of w.airlines) {
     if (!a.active || a.leftDay >= 0) continue;
@@ -117,7 +124,7 @@ export function takeLoan(ctx: Ctx, size: 0 | 1 | 2): boolean {
 
 export function repayLoan(ctx: Ctx, id: number): boolean {
   const l = ctx.w.loans.find((x) => x.id === id); if (!l) return false;
-  if (!ctx.spend('loanRepay', l.amount)) return false;
+  if (!ctx.spend('loanRepay', l.amount, true)) return false;
   ctx.w.loans = ctx.w.loans.filter((x) => x.id !== id);
   return true;
 }

@@ -223,7 +223,7 @@ export class Input {
       const f = s.flights.find((x) => (x.state === 'approach' && !x.cleared.land) || x.state === 'ready' || x.state === 'holding');
       if (f) void cmd({ t: f.state === 'approach' ? 'clearLanding' : f.state === 'ready' ? 'clearTaxi' : 'clearTakeoff', id: f.id });
     }
-    if (pressed(4) || pressed(5) && s) {
+    if ((pressed(4) || pressed(5)) && s) {
       const list = s?.flights.filter((x) => x.state !== 'scheduled') ?? [];
       if (list.length) { const i = list.findIndex((x) => x.id === ui.get().selected); const n = list[(i + (pressed(5) ? 1 : list.length - 1)) % list.length]!; ui.set({ selected: n.id }); g.engine.rig.focus(n.x, n.z); }
     }

@@ -57,7 +57,7 @@ export const INFRA: Record<InfraId, InfraDef> = {
   runway_ext_2:    { id: 'runway_ext_2', cost: 380000, phase: 3, upkeep: 500 },
   runway_ext_3:    { id: 'runway_ext_3', cost: 900000, phase: 4, upkeep: 800 },
   runway_reinforce:{ id: 'runway_reinforce', cost: 2500000, phase: 4, upkeep: 600 },
-  second_runway:   { id: 'second_runway', cost: 2600000, phase: 5, upkeep: 2500 },
+  second_runway:   { id: 'second_runway', cost: 2600000, phase: 4, upkeep: 2500 },
   jet_bridges:     { id: 'jet_bridges', cost: 260000, phase: 3, upkeep: 400 },
   noise_barrier:   { id: 'noise_barrier', cost: 250000, phase: 3, upkeep: 50 },
   saf_supply:      { id: 'saf_supply', cost: 600000, phase: 3, upkeep: 800 },

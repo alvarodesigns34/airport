@@ -28,6 +28,7 @@ export interface Ctx {
   events: SimEvent[];
   notice: (key: string, args?: Notice['args'], level?: Notice['level'], focus?: [number, number]) => void;
   earn: (cat: string, amount: number, x?: number, z?: number) => void;
-  spend: (cat: string, amount: number) => boolean;
+  /** Gasta dinero. Con `purchase` (compras del jugador) falla si no hay caja; los gastos recurrentes pueden dejarla en negativo. */
+  spend: (cat: string, amount: number, purchase?: boolean) => boolean;
   rebuildGraph: () => void;
 }

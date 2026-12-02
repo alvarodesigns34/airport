@@ -92,7 +92,8 @@ export function slotSeparation(ctx: Ctx): number {
   // Ocupación media observada de pista (min de juego, media móvil); estimación inicial conservadora.
   const occ = w.layout.runways.map((r) => w.flags[`occ_${r.id}`] ?? 30);
   const sep = w.layout.runways.length > 1 ? Math.max(...occ) / 2 : occ[0]!;
-  return Math.max(5, Math.round(sep * 1.1));
+  // Margen del ~20 %: con la pista al límite, cualquier perturbación (clima, motor y al aire) forma colas de horas.
+  return Math.max(5, Math.round(sep * 1.2));
 }
 
 /** Tiempo programado en tierra (llegada a calzos fuera): carrera, rodaje estimado, escala y margen. */
@@ -103,7 +104,8 @@ export function groundBlock(ctx: Ctx, fam: AircraftFamily): number {
   for (const s of w.layout.stands) { d += Math.hypot(s.x - (r.ax + r.bx) / 2, s.z - (r.az + r.bz) / 2); n++; }
   const est = visToGameMin((n ? d / n : 300) * 1.3 / type.taxiSpeed + 70);
   // Las aerolíneas ajustan el horario al tiempo real observado (media móvil por familia).
-  const observed = w.flags[`tin_${fam}`] ?? est;
+  // Acotado: el horario nunca puede dejar de caber en el día por una media anómala.
+  const observed = Math.min(w.flags[`tin_${fam}`] ?? est, est * 2.5, 180);
   return Math.round((Math.max(est, observed) + type.turnaround + 20) / 5) * 5;
 }
 

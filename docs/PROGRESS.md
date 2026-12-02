@@ -7,7 +7,7 @@
 - Bloqueo externo: activar GitHub Pages (Settings → Pages → Source: GitHub Actions).
 
 ## Siguiente tarea concreta
-- README con capturas, auditoría QA independiente y fusión a `main` con tag `v0.1.0`.
+- Fusión a `main` con tag `v0.1.0` (Pages requiere que el dueño lo active) y pulido visual adicional.
 
 ## Sin verificar en dispositivo (iPad físico)
 - Todo lo relativo a rendimiento real en A16, Safari iPadOS 26, instalación en pantalla de inicio, Wake Lock y audio en iOS.
@@ -42,3 +42,13 @@
   | Alto | 62–63 (≤340) | 0,92 M (≤2,0 M) | 16,0 MB | 0 |
   Antes del ajuste los tres presets superaban los triángulos (~2,0–2,1 M): 4 200 árboles de 222 triángulos proyectando sombra. Arreglo: copa low-poly (~130 triángulos), solo los árboles cercanos proyectan sombra y el bosque lejano se aclara en Ahorro (densidad 0,35).
 - Simulación (`npm run bench`, partida de muestra bahía): paso medio 0,021 ms, p99 0,10 ms (presupuesto ≤1 ms aquí ⇒ ≤4 ms en A16 con factor ×4 asumido). Un pico aislado de 4,7 ms (GC/JIT), por debajo del paso de 100 ms.
+- Auditoría QA independiente: hallazgos corregidos (guardado/carga con errores del worker, compras sin caja, ventajas solo en campaña, confirmación al sobrescribir partida, fugas GPU al reconstruir, Pencil real, SW que servía código nuevo sin confirmar).
+- Equilibrio con soaks largos (bot estratégico, `npm run soak`), tras corregir: capacidad de pista medida, regreso de aerolíneas a los 10 días, compras que exigen caja, media de rodaje acotada, remolque en bloqueos de rampa, salvaguarda de 90/150 min en el punto de espera:
+  | Escenario | Días | Fase final | Pax/día máx | Peor parada | Días sin vuelos |
+  |---|---|---|---|---|---|
+  | Bahía | 320 | 4 | 2 277 | 90 min | 0 |
+  | Dunas | 120 | 4 | 3 929 | 120 min | 0 |
+  | Fiordo | 120 | 4 | 4 137 | 90 min | 0 |
+  | Isla | 160 | 3 | 1 447 | 110 min | 0 |
+  | Valle | 120 | 3 | 1 565 | 110 min | 0 |
+  El bot no es un jugador óptimo: no demuestra que la meta de fase 5 de Bahía (7 000 pax/día) sea alcanzable por él; la fase 5 sí está verificada en modo libre (`tests/phase5.test.ts`).

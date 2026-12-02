@@ -48,8 +48,10 @@ function BuildPanel({ s }: { s: UiState }) {
       })}
       {tab === 'in' && (Object.keys(INFRA) as InfraId[]).map((k) => {
         const def = INFRA[k]; const owned = !!s.infra[k]; const locked = def.phase > s.phase;
+        // Mismo cálculo que la simulación: pistas y obras de pista pagan el coste del suelo del escenario.
+        const cost = Math.round(def.cost * (k.startsWith('runway') || k === 'second_runway' ? lm(s) : 1));
         return <div key={k} class="card"><div class="row"><div class="grow"><div class="t1">{t(`inf.${k}` as Key)}</div><div class="t2">{t(`infd.${k}` as Key)}</div></div>
-          {owned ? <span style={{ color: 'var(--green)' }}>{t('g.owned')}</span> : <button class="btn small primary" disabled={locked || s.money < def.cost} onClick={() => void cmd({ t: 'build', cmd: { t: 'infra', id: k } })}>{locked ? t('g.locked', { p: def.phase }) : fmtMoneyShort(def.cost)}</button>}</div></div>;
+          {owned ? <span style={{ color: 'var(--green)' }}>{t('g.owned')}</span> : <button class="btn small primary" disabled={locked || s.money < cost} onClick={() => void cmd({ t: 'build', cmd: { t: 'infra', id: k } })}>{locked ? t('g.locked', { p: def.phase }) : fmtMoneyShort(cost)}</button>}</div></div>;
       })}
     </Panel>
   );

@@ -9,7 +9,7 @@ import { TICK_DT, type Flight, type FlightState } from '../types';
 
 export const FINAL_DIST = 3600;     // m desde el umbral donde aparecen las llegadas
 export const DECISION_DIST = 1300;  // sin autorización aquí → motor y al aire
-export const LOCK_DIST = 600;       // aquí se toma la pista; si está ocupada → motor y al aire
+export const LOCK_DIST = 300;       // aquí se toma la pista; si está ocupada → motor y al aire
 export const TDZ = 300;             // punto de toma de contacto tras el umbral
 const GLIDE = Math.tan(3 * Math.PI / 180);
 const PATTERN_ALT = FINAL_DIST * GLIDE;
@@ -240,8 +240,13 @@ function updateGround(ctx: Ctx, f: Flight): void {
       break;
     }
     case 'rollout': {
-      const done = follow(f, taxiTarget(f, type.taxiSpeed * 1.3, true), 1.5, 2.5);
+      const done = follow(f, taxiTarget(f, type.taxiSpeed * 1.6, true), 1.8, 2.8);
       f.rpm = 0.25;
+      // La pista queda libre en cuanto el avión (con su envergadura) sale de la franja, no al llegar al punto de espera.
+      if (ctx.w.runwayLock[f.runway] === f.id) {
+        const g = geoOf(ctx, f); const side = Math.abs((f.x - g.tx) * g.nx + (f.z - g.tz) * g.nz);
+        if (side > g.r.width / 2 + type.span / 2 + 8) ctx.w.runwayLock[f.runway] = 0;
+      }
       if (done) {
         if (ctx.w.runwayLock[f.runway] === f.id) ctx.w.runwayLock[f.runway] = 0;
         f.path = null; f.spd = 0; f.flaps = 0;
@@ -251,12 +256,13 @@ function updateGround(ctx: Ctx, f: Flight): void {
     }
     case 'vacated': {
       f.rpm = 0.2;
-      // Sin puesto durante demasiado tiempo: remolque a parking remoto (pasajeros en autobús, salida cancelada).
-      if (f.stand < 0 && ctx.w.t - f.st > 90) {
+      // Sin puesto (90 min) o sin ruta posible hasta él (60 min, p. ej. espera circular de reservas):
+      // remolque a parking remoto (pasajeros en autobús, salida cancelada). Nunca bloquea una salida de pista.
+      if ((f.stand < 0 && ctx.w.t - f.st > 90) || (f.wait === 'w.path' && ctx.w.t - f.st > 60)) {
         releaseOwned(ctx, f); f.state = 'cancelled'; f.st = ctx.w.t;
         ctx.w.stats.paxDay += f.paxIn; ctx.earn('pax', ctx.w.fees.pax * f.paxIn * 0.3);
         const al = ctx.w.airlines.find((a) => a.id === f.airline); if (al) al.sat = clamp(al.sat - 4, 0, 100);
-        ctx.notice('n.remote', { cs: f.cs }, 'bad', [f.x, f.z]);
+        ctx.notice(f.stand < 0 ? 'n.remote' : 'n.towed', { cs: f.cs }, 'bad', [f.x, f.z]);
         break;
       }
       if (f.stand < 0) { f.wait = 'w.stand'; break; }
@@ -272,7 +278,7 @@ function updateGround(ctx: Ctx, f: Flight): void {
         releaseOwned(ctx, f, [sn]);
         f.path = null; f.spd = 0; f.rpm = 0; f.lights = L_NAV | L_LOGO;
         if (f.turn.brd < 1) f.turn = { deb: 0, svc: 0, fuel: type.fuelNeed > 0 ? 0 : 1, brd: 0 };
-        if (f.ata > 0) { const k = `tin_${f.fam}`; const v = ctx.w.t - f.ata; ctx.w.flags[k] = ctx.w.flags[k] === undefined ? v : ctx.w.flags[k]! * 0.8 + v * 0.2; }
+        if (f.ata > 0) { const k = `tin_${f.fam}`; const v = Math.min(ctx.w.t - f.ata, 180); /* muestra acotada: un remolque o una espera nocturna no deben envenenar la media */ ctx.w.flags[k] = ctx.w.flags[k] === undefined ? v : ctx.w.flags[k]! * 0.8 + v * 0.2; }
         setState(ctx, f, 'turnaround');
         ctx.events.push({ k: 'onstand', id: f.id, x: f.x, z: f.z });
       }
@@ -305,6 +311,13 @@ function updateGround(ctx: Ctx, f: Flight): void {
       f.rpm = 0.2; f.wait = f.cleared.takeoff ? '' : 'w.takeoff';
       // Si la operación se cierra (noche sin balizamiento, toque de queda) vuelve a un puesto a pernoctar.
       if (ctx.w.t - f.st > 50 && !opsCheck(ctx, false, 45).ok) returnToStand(ctx, f);
+      // Bloqueado demasiado tiempo por cualquier motivo (viento, niebla, cola): libera el punto de espera.
+      else if (!f.cleared.takeoff && ctx.w.t - f.st > 90) returnToStand(ctx, f);
+      if (f.state === 'holding' && !f.cleared.takeoff && ctx.w.t - f.st > 150) {
+        releaseOwned(ctx, f); f.state = 'cancelled'; f.st = ctx.w.t;
+        const al = ctx.w.airlines.find((a) => a.id === f.airline); if (al) al.sat = clamp(al.sat - 4, 0, 100);
+        ctx.notice('n.towed', { cs: f.cs }, 'bad', [f.x, f.z]);
+      }
       break;
     }
     case 'lineup': {

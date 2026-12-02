@@ -22,6 +22,21 @@
 - **5 fases** (Aeródromo → Regional → Nacional → Internacional → Hub), **5 especializaciones** (hub de conexiones, carga, low-cost, premium, verde), **5 escenarios** (Valle, Isla, Dunas, Fiordo, Bahía) con aeropuerto rival, **campaña** y **modo libre**.
 - Español e inglés completos. Sin marcas reales.
 
+## Controles
+| Acción | Táctil (iPad) | Teclado / trackpad | Mando |
+|---|---|---|---|
+| Mover la cámara | Arrastrar con un dedo | WASD o flechas | Stick izquierdo |
+| Zoom | Pellizcar | Rueda / pellizco del trackpad, `+` `-` | Gatillos |
+| Girar e inclinar | Girar dos dedos / arrastrar dos dedos en vertical | Q/E girar, R/F inclinar | Stick derecho |
+| Seleccionar vuelo o edificio | Tocar | Clic | LB/RB para recorrer vuelos |
+| Orden principal (aterrizar, rodar, despegar) | Botón de la ficha o arrastrar la ficha a pista/puesto | Clic en el botón | A (vuelo más urgente) |
+| Construir | Botón Construir, elegir pieza, arrastrar para trazar | B abre construir, ⌘/Ctrl+Z deshacer, ⌘/Ctrl+Y rehacer | — |
+| Velocidad | Pausa, x1, x3, x10 | Espacio pausa, 1/2/3 | Start pausa |
+| Cancelar / cerrar | Tocar fuera | Esc | B |
+| Diagnóstico | Tocar con 4 dedos o `?debug` | F3 o Mayús+D | — |
+
+Con Apple Pencil las calles de rodaje se trazan con ángulos de 15° (con el dedo, de 45°).
+
 ## Técnica
 TypeScript estricto + Vite · Three.js r187 `WebGPURenderer` (WebGPU o WebGL2) con materiales *toon* y contorno · simulación determinista en Web Worker (tick fijo, RNG sembrado) · UI Preact · audio procedural Web Audio · guardado en IndexedDB versionado con migraciones, exportar/importar · Service Worker con precaché versionada y actualización solo tras confirmar. Todo el arte es procedural: no se descarga ningún modelo ni textura.
 

@@ -172,7 +172,7 @@ export function applyBuild(ctx: Ctx, cmd: BuildCmd): { ok: true; entry: UndoEntr
       const terminals = L.buildings.filter((b) => b.kind === 'terminal').length;
       if (cmd.delta > 0) {
         if (cur >= def.max * terminals) return { ok: false, reason: 'max' };
-        if (!ctx.spend('construction', def.cost)) return { ok: false, reason: 'money' };
+        if (!ctx.spend('construction', def.cost, true)) return { ok: false, reason: 'money' };
         w.terminal.modules[cmd.module] = cur + 1;
         return { ok: true, entry: { redo: cmd, cost: def.cost, undo: () => { w.terminal.modules[cmd.module]--; w.money += def.cost; } } };
       }
@@ -190,7 +190,7 @@ export function applyBuild(ctx: Ctx, cmd: BuildCmd): { ok: true; entry: UndoEntr
         if (L.buildings.some((b) => obbOverlap(strip, buildingOBB(b))) || L.stands.some((st) => obbOverlap(strip, standOBB(st)))) return { ok: false, reason: 'blocked' };
       }
       const cost = Math.round(def.cost * (cmd.id.startsWith('runway') || cmd.id === 'second_runway' ? landMult(ctx) : 1));
-      if (!ctx.spend('construction', cost)) return { ok: false, reason: 'money' };
+      if (!ctx.spend('construction', cost, true)) return { ok: false, reason: 'money' };
       w.infra[cmd.id] = true;
       const ext = applyInfraLayout(ctx, cmd.id);
       return { ok: true, entry: { redo: cmd, cost, undo: () => { w.infra[cmd.id] = false; w.money += cost; ext?.(); } } };

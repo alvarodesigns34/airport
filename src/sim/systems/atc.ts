@@ -109,10 +109,18 @@ export function clearTaxi(ctx: Ctx, f: Flight): Result {
     let len = 0; for (let i = 1; i < p.length; i++) { const a = ctx.g.nodes[p[i - 1]!]!, b = ctx.g.nodes[p[i]!]!; len += Math.hypot(a.x - b.x, a.z - b.z); }
     const rn = ctx.g.nodes[ex.rwy]!;
     const avail = geo.len - alongRunway(geo, rn.x, rn.z);
-    const score = len + (avail >= need ? 0 : 500 + alongRunway(geo, rn.x, rn.z) * 1.2);
+    // Retroceder por la pista la bloquea minutos a velocidad de rodaje: casi siempre compensa rodar más por calle.
+    const score = len + (avail >= need ? 0 : 4000 + alongRunway(geo, rn.x, rn.z) * 4);
     if (score < bestScore) { bestScore = score; best = p; bestHold = ex.hold; }
   }
   if (!best) return fail('noPath');
+  // Si el único punto libre obliga a retroceder por pista pero hay uno en cabecera (ocupado ahora), mejor esperar en el puesto.
+  {
+    const hn = ctx.g.nodes[bestHold]!; const rn = hn.edges.map((e) => ctx.g.nodes[e.to]!).find((n) => n.kind === 'rwy')!;
+    const backtrack = geo.len - alongRunway(geo, rn.x, rn.z) < need;
+    const headExists = runwayExits(ctx.g, r.id).some((ex) => { const q = ctx.g.nodes[ex.rwy]!; return geo.len - alongRunway(geo, q.x, q.z) >= need; });
+    if (backtrack && headExists && ctx.w.t - f.st < 15) return fail('holdBusy'); // tras 15 min de espera, se acepta el retroceso
+  }
   // Retroceso (pushback): cola hacia el lado contrario a la ruta.
   const L = ctx.g.nodes[lead]!;
   const nextN = best.length > 1 ? ctx.g.nodes[best[1]!]! : null;

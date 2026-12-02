@@ -41,7 +41,9 @@ export class BuildController {
     let [x, z] = [snap(p[0]), snap(p[1])];
     if (from) {
       const dx = x - from[0], dz = z - from[1]; const l = Math.hypot(dx, dz);
-      const a = Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) * (Math.PI / 4);
+      // Dedo: ángulos de 45°. Apple Pencil (más preciso): ángulos de 15°.
+      const step = this.precise ? Math.PI / 12 : Math.PI / 4;
+      const a = Math.round(Math.atan2(dz, dx) / step) * step;
       x = snap(from[0] + Math.cos(a) * l); z = snap(from[1] + Math.sin(a) * l);
     }
     // Imán a extremos existentes de calles y a pistas
@@ -54,7 +56,9 @@ export class BuildController {
     return [x, z];
   }
 
-  begin(sx: number, sy: number, _precise: boolean): void {
+  private precise = false;
+  begin(sx: number, sy: number, precise: boolean): void {
+    this.precise = precise;
     const tool = ui.get().tool; const g = this.ground(sx, sy); if (!tool || !g) return;
     this.active = true;
     if (tool.kind === 'taxiway') { const p = this.snapPoint(g); this.pts = [p, p]; }
