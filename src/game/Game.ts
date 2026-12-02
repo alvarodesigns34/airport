@@ -15,6 +15,7 @@ export const REFERENCE_SHOTS: Record<string, ShotSpec> = {
   // Atardecer: mirando a poniente con el cielo encendido.
   dusk: { minute: 20 * 60 + 5, doy: 170, weather: { cloud: 0.35, rain: 0 }, cam: { x: -10, z: 160, yaw: 1.9, pitch: 0.22, dist: 330 } },
   // Noche con lluvia: balizas, focos y reflejos en el suelo mojado.
+  apron: { minute: 11 * 60, doy: 170, weather: { cloud: 0.3, rain: 0 }, cam: { x: -40, z: 150, yaw: -0.7, pitch: 0.45, dist: 120 } },
   termnight: { minute: 23 * 60, doy: 300, weather: { cloud: 0.5, rain: 0 }, cam: { x: 0, z: 240, yaw: -0.3, pitch: 0.2, dist: 140 } },
   nightrain: { minute: 23 * 60 + 10, doy: 300, weather: { cloud: 0.9, rain: 0.8, storm: 0.15 }, cam: { x: 0, z: 140, yaw: -0.55, pitch: 0.34, dist: 300 } },
 };

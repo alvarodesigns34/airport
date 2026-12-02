@@ -12,6 +12,7 @@ import type { AircraftPose } from './AircraftLayer';
 import type { LightSprites } from './LightSprites';
 
 type RGB = [number, number, number];
+const _big = new Vector3(1.8, 1.8, 1.8);
 const _m = new Matrix4(), _q = new Quaternion(), _e = new Euler(), _v = new Vector3(), _one = new Vector3(1, 1, 1);
 const WHITE: RGB = [0.82, 0.82, 0.8], YEL: RGB = [0.8, 0.6, 0.05], DARK: RGB = [0.08, 0.08, 0.09], GLASS: RGB = [0.05, 0.07, 0.09], GREY: RGB = [0.45, 0.46, 0.47], RED: RGB = [0.6, 0.06, 0.04];
 
@@ -57,7 +58,7 @@ export class GroundLife {
     const p = new GeoBuilder();
     p.box(0, 0, 0, 0.34, 0.85, 0.22, 0, [1, 1, 1]);      // piernas (y < 0.85)
     p.box(0, 0.85, 0, 0.46, 0.65, 0.28, 0, [1, 1, 1]);   // torso
-    p.box(0, 1.52, 0, 0.22, 0.24, 0.22, 0, [0.85, 0.68, 0.55]); // cabeza
+    p.box(0, 1.5, 0, 0.46, 0.46, 0.44, 0, [0.95, 0.76, 0.6]); // cabeza grande (estilo juguete)
     const pg = p.build(); ledger.geometry('people', pg);
     const shirt = new Float32Array(1200 * 3);
     for (let i = 0; i < 1200; i++) { const h = (i * 0.61803) % 1; const c = [[0.12, 0.2, 0.42], [0.5, 0.08, 0.08], [0.85, 0.85, 0.82], [0.1, 0.1, 0.1], [0.3, 0.4, 0.2], [0.55, 0.45, 0.25], [0.2, 0.45, 0.6]][Math.floor(h * 7)]!; shirt.set(c, i * 3); }
@@ -68,7 +69,7 @@ export class GroundLife {
     const swing = sin(time.mul(9).add(phase)).mul(0.22).mul(select(positionLocal.x.greaterThan(0), float(1), float(-1)));
     pm.positionNode = select(leg, positionLocal.add(vec3(0, 0, swing.mul(float(0.85).sub(positionLocal.y)))), positionLocal);
     const base = attribute('color', 'vec3');
-    pm.colorNode = select(positionLocal.y.lessThan(0.85), vec3(0.12, 0.13, 0.16), select(positionLocal.y.lessThan(1.5), attribute('iShirt', 'vec3'), base));
+    pm.colorNode = select(positionLocal.y.lessThan(0.85), vec3(0.12, 0.13, 0.16), select(positionLocal.y.lessThan(1.27), attribute('iShirt', 'vec3'), base));
     this.people = new InstancedMesh(pg, pm, 1200); this.people.count = 0; this.people.castShadow = false; this.people.frustumCulled = false;
     this.root.add(this.people);
   }
@@ -97,7 +98,7 @@ export class GroundLife {
         const po = prev?.pIndex.get(id);
         if (prev && po !== undefined) { x = prev.f32[po + 1]! + (x - prev.f32[po + 1]!) * a; z = prev.f32[po + 2]! + (z - prev.f32[po + 2]!) * a; }
         const k = curr.f32[o + 4]!;
-        m.compose(v.set(x, k >= 2 ? 0.9 : 0.05, z), q.setFromEuler(e.set(0, h, 0)), one);
+        m.compose(v.set(x, k >= 2 ? 0.9 : 0.05, z), q.setFromEuler(e.set(0, h, 0)), _big);
         this.people.setMatrixAt(pi++, m);
       }
       this.people.count = pi; this.people.instanceMatrix.needsUpdate = true;

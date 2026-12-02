@@ -19,6 +19,8 @@ export function initialLayout(): Layout {
   L.stands.push({ id: id(), name: '2', x: 40, z: 160, heading: 0, size: 2, contact: false, lx: 40, lz: 120 });
   const tw = BUILDINGS.terminal;
   L.buildings.push({ id: id(), kind: 'terminal', x: 0, z: 215, rot: 0, w: tw.w, d: tw.d, modules: { checkin: 2, seats: 3, cafe: 1, wc: 1, gate: 2 } });
+  L.buildings.push({ id: id(), kind: 'tower', x: -160, z: 215, rot: 0, w: BUILDINGS.tower.w, d: BUILDINGS.tower.d });
+  L.buildings.push({ id: id(), kind: 'hangar', x: -200, z: 150, rot: 0, w: BUILDINGS.hangar.w, d: BUILDINGS.hangar.d });
   L.buildings.push({ id: id(), kind: 'car_park', x: 0, z: 290, rot: 0, w: BUILDINGS.car_park.w, d: BUILDINGS.car_park.d });
   return L;
 }

@@ -21,7 +21,7 @@ const page = await ctx.newPage();
 const logs: string[] = [];
 page.on('console', (m) => { if (m.text().startsWith('[boot')) console.info(m.text()); if (m.type() === 'error' || m.type() === 'warning') logs.push(`${m.type()}: ${m.text()}`); });
 page.on('pageerror', (e) => logs.push(`pageerror: ${e.message}`));
-for (const shot of ['dawn', 'noon', 'dusk', 'nightrain', 'termnight']) {
+for (const shot of ['dawn', 'noon', 'dusk', 'nightrain', 'termnight', 'apron']) {
   if (only && only !== shot) continue;
   await page.goto(`${url}?shot=${shot}&scenario=${scenario}&backend=${backend}&preset=${preset}&speed=${arg('speed', '20')}&auto=1&frames=${arg('frames', '6')}&scale=${arg('scale', '1')}&delay=${warm}&trace=1${arg('extra', '')}`, { waitUntil: 'load' });
   await page.waitForSelector('body[data-ready="1"]', { timeout: 600000, state: 'attached' });

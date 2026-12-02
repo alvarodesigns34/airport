@@ -12,10 +12,10 @@ interface Key { e: number; zenith: Color; horizon: Color; sun: Color; sunI: numb
 const KEYS: Key[] = [
   { e: -18, zenith: c('#0e1240'), horizon: c('#2b2f77'), sun: c('#9fb2ff'), sunI: 0.9, hemiSky: c('#5a63c9'), hemiGround: c('#1b1f45'), hemiI: 1.3, exp: 1.15, sat: 1.1 },
   { e: -5, zenith: c('#3a3f8f'), horizon: c('#e07a6a'), sun: c('#ffb08a'), sunI: 1.0, hemiSky: c('#9a9ad0'), hemiGround: c('#4a4050'), hemiI: 1.1, exp: 1.02, sat: 1.0 },
-  { e: 3, zenith: c('#6a7ad0'), horizon: c('#ff9a62'), sun: c('#ffbe85'), sunI: 2.2, hemiSky: c('#f0d4c0'), hemiGround: c('#6a6450'), hemiI: 0.9, exp: 1.0, sat: 1.05 },
-  { e: 12, zenith: c('#8ec5ff'), horizon: c('#ffd0a8'), sun: c('#ffe1b8'), sunI: 2.3, hemiSky: c('#cfe6ff'), hemiGround: c('#7c8a5a'), hemiI: 0.85, exp: 0.95, sat: 0.98 },
-  { e: 35, zenith: c('#4fa8ff'), horizon: c('#cdebff'), sun: c('#fff5e6'), sunI: 2.5, hemiSky: c('#dff0ff'), hemiGround: c('#82a060'), hemiI: 0.85, exp: 0.93, sat: 0.95 },
-  { e: 80, zenith: c('#3d9bff'), horizon: c('#c6e8ff'), sun: c('#ffffff'), sunI: 2.6, hemiSky: c('#e4f3ff'), hemiGround: c('#86a463'), hemiI: 0.85, exp: 0.93, sat: 0.95 },
+  { e: 3, zenith: c('#6a7ad0'), horizon: c('#ff9a62'), sun: c('#ffbe85'), sunI: 1.5, hemiSky: c('#f0d4c0'), hemiGround: c('#6a6450'), hemiI: 0.9, exp: 1.0, sat: 1.05 },
+  { e: 12, zenith: c('#8ec5ff'), horizon: c('#ffd0a8'), sun: c('#ffe1b8'), sunI: 1.6, hemiSky: c('#cfe6ff'), hemiGround: c('#7c8a5a'), hemiI: 0.65, exp: 0.97, sat: 0.98 },
+  { e: 35, zenith: c('#4fa8ff'), horizon: c('#cdebff'), sun: c('#fff5e6'), sunI: 1.75, hemiSky: c('#dff0ff'), hemiGround: c('#82a060'), hemiI: 0.62, exp: 0.95, sat: 0.95 },
+  { e: 80, zenith: c('#3d9bff'), horizon: c('#c6e8ff'), sun: c('#ffffff'), sunI: 1.8, hemiSky: c('#e4f3ff'), hemiGround: c('#86a463'), hemiI: 0.62, exp: 0.95, sat: 0.95 },
 ];
 
 export class Atmosphere {

@@ -8,11 +8,11 @@ import { getNoiseTexture } from '../procedural/textures';
 
 /** Paletas de suelo por tipo de escenario (lineal aprox.). */
 const PAL: Record<TerrainKind, { grassA: [number, number, number]; grassB: [number, number, number]; dry: [number, number, number]; rock: [number, number, number]; beach: [number, number, number] }> = {
-  valley: { grassA: [0.109, 0.402, 0.091], grassB: [0.198, 0.578, 0.15], dry: [0.807, 0.578, 0.168], rock: [0.392, 0.347, 0.296], beach: [0.896, 0.738, 0.392] },
-  island: { grassA: [0.122, 0.479, 0.102], grassB: [0.238, 0.631, 0.156], dry: [0.831, 0.597, 0.195], rock: [0.462, 0.371, 0.27], beach: [0.93, 0.799, 0.462] },
+  valley: { grassA: [0.191, 0.423, 0.112], grassB: [0.292, 0.552, 0.171], dry: [0.807, 0.578, 0.168], rock: [0.392, 0.347, 0.296], beach: [0.896, 0.738, 0.392] },
+  island: { grassA: [0.205, 0.479, 0.122], grassB: [0.328, 0.597, 0.188], dry: [0.831, 0.597, 0.195], rock: [0.462, 0.371, 0.27], beach: [0.93, 0.799, 0.462] },
   desert: { grassA: [0.831, 0.533, 0.231], grassB: [0.905, 0.658, 0.332], dry: [0.807, 0.474, 0.156], rock: [0.584, 0.275, 0.112], beach: [0.922, 0.716, 0.392] },
-  fjord: { grassA: [0.076, 0.342, 0.138], grassB: [0.15, 0.456, 0.195], dry: [0.584, 0.474, 0.195], rock: [0.323, 0.352, 0.392], beach: [0.624, 0.546, 0.352] },
-  bay: { grassA: [0.114, 0.423, 0.102], grassB: [0.216, 0.584, 0.153], dry: [0.768, 0.578, 0.188], rock: [0.451, 0.381, 0.283], beach: [0.905, 0.761, 0.434] },
+  fjord: { grassA: [0.112, 0.323, 0.144], grassB: [0.188, 0.434, 0.209], dry: [0.584, 0.474, 0.195], rock: [0.323, 0.352, 0.392], beach: [0.624, 0.546, 0.352] },
+  bay: { grassA: [0.198, 0.434, 0.117], grassB: [0.301, 0.558, 0.181], dry: [0.768, 0.578, 0.188], rock: [0.451, 0.381, 0.283], beach: [0.905, 0.761, 0.434] },
 };
 
 export class Terrain {
