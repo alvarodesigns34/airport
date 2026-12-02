@@ -12,6 +12,7 @@
     "test": "vitest run",
     "e2e": "playwright test --trace off",
     "shots": "node tools/shots.ts",
+    "pwa": "node tools/pwa-test.ts",
     "soak": "vitest run tests/soak.long.ts --config vitest.soak.config.ts",
     "check": "npm run typecheck && npm run lint && node tools/check-placeholders.ts && npm run test"
   },
