@@ -78,6 +78,7 @@ export class World3D {
     s.add(this.life.root, this.weather.mesh, this.glow.mesh);
     this.added.push(this.life.root, this.weather.mesh, this.glow.mesh);
     this.surfaces.road = this.road;
+    this.buildings.sceneryDensity = engine.quality.scenery;
     this.buildings.buildScenery(sc.bounds, sc.town);
     tr('scenery');
     const b = sc.bounds; engine.rig.bounds = { x0: b.x0 - 400, x1: b.x1 + 400, z0: b.z0 - 400, z1: b.z1 + 400 };

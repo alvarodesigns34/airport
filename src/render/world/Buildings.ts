@@ -179,6 +179,8 @@ export class Buildings {
   }
 
   /** Vegetación, pueblo y valla perimetral (decorado instanciado). */
+  /** Densidad del bosque lejano (0..1) según el preset de calidad. */
+  sceneryDensity = 1;
   buildScenery(bounds: { x0: number; x1: number; z0: number; z1: number }, town: { x: number; z: number }, layout?: Layout): void {
     for (const c of [...this.scenery.children]) { (c as Mesh).geometry?.dispose(); this.scenery.remove(c); }
     const kind = this.terrain;
@@ -188,9 +190,9 @@ export class Buildings {
     tree.cylinder(0, 0, 0, palm ? 0.25 : 0.35, palm ? 7 : 2.5, 6, [0.22, 0.16, 0.1], false);
     if (palm) { for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; tree.box(Math.cos(a) * 1.8, 6.8, Math.sin(a) * 1.8, 4, 0.2, 0.9, a, [0.14, 0.26, 0.08]); } }
     else {
-      // Árbol de juguete: copa de esferas facetadas
+      // Árbol de juguete low-poly: copa de esferas facetadas (≈130 triángulos por árbol)
       const puff = (cx: number, cy: number, cz: number, r: number, col: [number, number, number]) => {
-        const seg = 7; const rings = 5; const base = tree.pos.length / 3;
+        const seg = 6; const rings = 3; const base = tree.pos.length / 3;
         for (let i = 0; i <= rings; i++) { const ph = (i / rings) * Math.PI; for (let j = 0; j <= seg; j++) { const th = (j / seg) * Math.PI * 2; const nx = Math.sin(ph) * Math.cos(th), ny = Math.cos(ph), nz = Math.sin(ph) * Math.sin(th); tree.vertex(cx + nx * r, cy + ny * r, cz + nz * r, nx, ny, nz, 0, 0, ...col); } }
         for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { const a = base + i * (seg + 1) + j, b = a + seg + 1; tree.quad(a, b, b + 1, a + 1); }
       };
@@ -198,7 +200,10 @@ export class Buildings {
     }
     const tg = tree.build(); ledger.geometry('trees', tg);
     const count = kind === 'desert' ? 900 : 4200;
+    // Dos lotes: los cercanos proyectan sombra; los lejanos no (la pasada de sombras no recorre 14 km de bosque).
     const im = new InstancedMesh(tg, this.matSolid, count);
+    const imFar = new InstancedMesh(tg, this.matSolid, count);
+    let nFar = 0, placed = 0;
     let s = 12345; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
     const m = new Matrix4(), q = new Quaternion(), e = new Euler(), v = new Vector3(), sc = new Vector3();
     let n = 0;
@@ -210,7 +215,7 @@ export class Buildings {
       for (const t of layout.taxiways) { const dx = t.bx - t.ax, dz = t.bz - t.az; const l2 = dx * dx + dz * dz || 1; const u = Math.max(0, Math.min(1, ((x - t.ax) * dx + (z - t.az) * dz) / l2)); if (Math.hypot(t.ax + dx * u - x, t.az + dz * u - z) < 45) return true; }
       return false;
     };
-    for (let tries = 0; tries < count * 8 && n < count; tries++) {
+    for (let tries = 0; tries < count * 8 && placed < count; tries++) {
       const near = tries % 3 === 0;
       const x = (rnd() - 0.5) * (near ? 5200 : 14000), z = (rnd() - 0.5) * (near ? 3000 : 14000) + (near ? 100 : 0);
       const inAirport = x > bounds.x0 - 150 && x < bounds.x1 + 150 && z > bounds.z0 - 150 && z < bounds.z1 + 150;
@@ -223,10 +228,12 @@ export class Buildings {
       const h = heightAt(kind, x, z); if (h > (kind === 'fjord' ? 300 : 800)) continue;
       const k = 0.7 + rnd() * 0.8;
       m.compose(v.set(x, h - 0.2, z), q.setFromEuler(e.set(0, rnd() * 6.28, 0)), sc.set(k, k * (0.8 + rnd() * 0.5), k));
-      im.setMatrixAt(n++, m);
+      placed++;
+      if (Math.abs(x) < 1800 && Math.abs(z - 100) < 1300) { im.setMatrixAt(n++, m); } else if (rnd() < this.sceneryDensity) { imFar.setMatrixAt(nFar++, m); }
     }
     im.count = n; im.castShadow = true; im.receiveShadow = true;
-    this.scenery.add(im);
+    imFar.count = nFar; imFar.castShadow = false; imFar.receiveShadow = true;
+    this.scenery.add(im, imFar);
     // Pueblo: casas instanciadas
     const house = new GeoBuilder(); house.box(0, 0, 0, 8, 6, 10, 0, [0.72, 0.66, 0.58]); house.box(0, 6, 0, 8.6, 1.4, 10.6, 0, [0.42, 0.18, 0.12]);
     const hg = house.build(); ledger.geometry('houses', hg);

@@ -5,11 +5,12 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { CameraRig } from './CameraRig';
+import { ledger } from './ledger';
 import { PRESETS, type PresetId, type Quality } from './quality';
 
 export type Backend = 'auto' | 'webgpu' | 'webgl2';
 
-export interface FrameStats { fps: number; frameMs: number; cpuMs: number; drawCalls: number; triangles: number; scale: number; hist: number[] }
+export interface FrameStats { fps: number; frameMs: number; cpuMs: number; drawCalls: number; triangles: number; scale: number; hist: number[]; memMB: number; creations: number }
 
 /**
  * Motor de render: renderer (WebGPU o WebGL2), pipeline de post, escalado dinámico
@@ -24,7 +25,7 @@ export class Engine {
   backend: 'webgpu' | 'webgl2' = 'webgl2';
   canvas: HTMLCanvasElement;
   scale = 0.75;
-  stats: FrameStats = { fps: 0, frameMs: 0, cpuMs: 0, drawCalls: 0, triangles: 0, scale: 0.75, hist: new Array(30).fill(0) };
+  stats: FrameStats = { fps: 0, frameMs: 0, cpuMs: 0, drawCalls: 0, triangles: 0, scale: 0.75, hist: new Array(30).fill(0), memMB: 0, creations: 0 };
   /** Uniforms de gradación (hora y clima). */
   grade = { exposure: uniform(1.0), saturation: uniform(1.0), tint: uniform(new Color(1, 1, 1)), lift: uniform(new Color(0, 0, 0)) };
   bloomNode: ReturnType<typeof bloom> | null = null;
@@ -147,6 +148,7 @@ export class Engine {
     st.frameMs = st.frameMs * 0.9 + dt * 0.1; st.fps = 1000 / Math.max(1, st.frameMs);
     st.cpuMs = st.cpuMs * 0.9 + cpu * 0.1;
     st.drawCalls = info.drawCalls; st.triangles = info.triangles; st.scale = this.fixedScale ?? this.scale;
+    st.memMB = ledger.total() / 1048576; st.creations = ledger.creations;
     const bin = Math.min(29, Math.floor(dt / 2));
     st.hist[bin] = (st.hist[bin] ?? 0) + 1;
     this.adaptScale(now);
