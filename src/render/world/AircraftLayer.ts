@@ -1,7 +1,8 @@
-import { Color, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { BackSide, Color, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D, Quaternion, Vector3, type BufferGeometry } from 'three';
 import type { MeshToonNodeMaterial } from 'three/webgpu';
 import { toonMat } from '../materials/toon';
-import { attribute, float, mix, positionGeometry, select, smoothstep, uniform, vec3, abs } from 'three/tsl';
+import { attribute, float, mix, normalLocal, positionGeometry, positionLocal, select, smoothstep, uniform, vec3, abs } from 'three/tsl';
+import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { lerpAngle } from '../../core/math';
 import { FAMILY_LIST, type AircraftFamily } from '../../sim/data/aircraft';
 import { AIRLINES } from '../../sim/data/airlines';
@@ -13,9 +14,12 @@ import { SPECS, buildAircraftBody, buildGear, buildRotor, lightPoints } from '..
 import type { LightSprites } from './LightSprites';
 
 const MAX_PER_FAMILY = 48;
+const OUTLINE = 0.16;
+/** Escala de juguete: aviones algo mayores que la realidad para leerse desde la cámara de gestión. */
+const TOY = 1.25;
 
 interface FamilyMeshes {
-  fam: AircraftFamily; body: InstancedMesh; gear: InstancedMesh; rotor: InstancedMesh | null; mounts: Array<[number, number, number]>; prop: boolean;
+  fam: AircraftFamily; body: InstancedMesh; outline: InstancedMesh; gear: InstancedMesh; rotor: InstancedMesh | null; mounts: Array<[number, number, number]>; prop: boolean;
   slots: number[]; byId: Map<number, number>; colors: { body: InstancedBufferAttribute; tail: InstancedBufferAttribute; accent: InstancedBufferAttribute; belly: InstancedBufferAttribute };
   lp: ReturnType<typeof lightPoints>; spin: Float32Array;
 }
@@ -87,8 +91,13 @@ export class AircraftLayer {
       rotor = new InstancedMesh(r.geo as BufferGeometry, rm, n * r.mounts.length); rotor.count = 0; rotor.frustumCulled = false; rotor.castShadow = false;
       this.root.add(rotor);
     }
-    this.root.add(body, gear);
-    return { fam, body, gear, rotor, mounts: r?.mounts ?? [], prop: r?.prop ?? false, slots: new Array(n).fill(-1), byId: new Map(), colors, lp: lightPoints(fam), spin: new Float32Array(n) };
+    // Contorno cartoon (casco invertido): comparte geometría y matrices de instancia con el cuerpo.
+    const om = new MeshBasicNodeMaterial({ side: BackSide });
+    om.positionNode = positionLocal.add(normalLocal.mul(OUTLINE * Math.max(0.6, SPECS[fam].radius * 0.35)));
+    om.colorNode = vec3(0.07, 0.08, 0.2);
+    const outline = new InstancedMesh(bodyGeo, om, n); outline.instanceMatrix = body.instanceMatrix; outline.count = 0; outline.frustumCulled = false;
+    this.root.add(body, gear, outline);
+    return { fam, body, outline, gear, rotor, mounts: r?.mounts ?? [], prop: r?.prop ?? false, slots: new Array(n).fill(-1), byId: new Map(), colors, lp: lightPoints(fam), spin: new Float32Array(n) };
   }
 
   private setLivery(f: FamilyMeshes, slot: number, airlineIdx: number): void {
@@ -123,7 +132,7 @@ export class AircraftLayer {
       }
       const gear = fc[o + 9]!, rpm = fc[o + 11]!, lightsBits = fc[o + 13]!, state = fc[o + 14]!, spd = fc[o + 15]!;
       tmpE.set(-pitch, hdg, -roll, 'YXZ'); tmpQ.setFromEuler(tmpE);
-      tmpM.compose(tmpV.set(x, y, z), tmpQ, tmpS.set(1, 1, 1));
+      tmpM.compose(tmpV.set(x, y, z), tmpQ, tmpS.set(TOY, TOY, TOY));
       F.body.setMatrixAt(slot, tmpM);
       // Tren: escala desde el punto de anclaje
       const s = SPECS[fam]; const top = s.height - s.radius * 0.5;
@@ -147,7 +156,7 @@ export class AircraftLayer {
     for (const F of this.fams) {
       for (const [id, slot] of F.byId) if (!seen.has(id)) { F.byId.delete(id); F.slots[slot] = -1; F.body.setMatrixAt(slot, zero); F.gear.setMatrixAt(slot, zero); if (F.rotor) for (let k = 0; k < F.mounts.length; k++) F.rotor.setMatrixAt(slot * F.mounts.length + k, zero); }
       let maxSlot = -1; F.slots.forEach((v, i) => { if (v >= 0) maxSlot = i; });
-      F.body.count = maxSlot + 1; F.gear.count = maxSlot + 1; if (F.rotor) F.rotor.count = (maxSlot + 1) * F.mounts.length;
+      F.body.count = maxSlot + 1; F.gear.count = maxSlot + 1; F.outline.count = maxSlot + 1; if (F.rotor) F.rotor.count = (maxSlot + 1) * F.mounts.length;
       F.body.instanceMatrix.needsUpdate = true; F.gear.instanceMatrix.needsUpdate = true; if (F.rotor) F.rotor.instanceMatrix.needsUpdate = true;
     }
   }

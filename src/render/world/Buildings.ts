@@ -197,7 +197,7 @@ export class Buildings {
       puff(0, 4.6, 0, 2.6, [0.16, 0.42, 0.12]); puff(1.2, 5.8, 0.4, 1.8, [0.22, 0.5, 0.15]); puff(-1.1, 5.4, -0.5, 1.7, [0.19, 0.46, 0.13]);
     }
     const tg = tree.build(); ledger.geometry('trees', tg);
-    const count = kind === 'desert' ? 600 : 3000;
+    const count = kind === 'desert' ? 900 : 4200;
     const im = new InstancedMesh(tg, this.matSolid, count);
     let s = 12345; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
     const m = new Matrix4(), q = new Quaternion(), e = new Euler(), v = new Vector3(), sc = new Vector3();
@@ -216,10 +216,10 @@ export class Buildings {
       const inAirport = x > bounds.x0 - 150 && x < bounds.x1 + 150 && z > bounds.z0 - 150 && z < bounds.z1 + 150;
       if (isWater(kind, x, z) || blocked(x, z)) continue;
       // Dentro del recinto: solo bosquetes dispersos lejos de la zona operativa.
-      if (inAirport && (Math.abs(z) < 320 || rnd() < 0.55)) continue;
+      if (inAirport && Math.abs(z) < 230) continue;
       // Agrupar en bosquetes
       const cluster = Math.sin(x * 0.004) * Math.cos(z * 0.0037) + Math.sin(x * 0.0011 + z * 0.0009);
-      if (cluster < 0.35) continue;
+      if (cluster < (near ? -0.2 : 0.35)) continue;
       const h = heightAt(kind, x, z); if (h > (kind === 'fjord' ? 300 : 800)) continue;
       const k = 0.7 + rnd() * 0.8;
       m.compose(v.set(x, h - 0.2, z), q.setFromEuler(e.set(0, rnd() * 6.28, 0)), sc.set(k, k * (0.8 + rnd() * 0.5), k));
@@ -241,6 +241,26 @@ export class Buildings {
       hm.setMatrixAt(k2++, m);
     }
     hm.count = k2; hm.castShadow = true; hm.receiveShadow = true; this.scenery.add(hm);
+    // Atrezo de juguete alrededor de lo construido: setos, parterres de flores, manga de viento.
+    if (layout) {
+      const props = new GeoBuilder();
+      const bush = (x: number, z: number, r: number, col: [number, number, number]) => { props.cylinder(x, 0, z, r, r * 1.1, 7, col, true); };
+      const FLOWERS: Array<[number, number, number]> = [[0.95, 0.3, 0.35], [1, 0.75, 0.2], [0.7, 0.45, 0.95], [1, 1, 1]];
+      for (const b of layout.buildings) {
+        if (b.kind !== 'terminal' && b.kind !== 'tower' && b.kind !== 'hotel') continue;
+        const c = Math.cos(b.rot), sn = Math.sin(b.rot);
+        const P2 = (lx: number, lz: number): [number, number] => [b.x + lx * c + lz * sn, b.z - lx * sn + lz * c];
+        for (let k = -4; k <= 4; k++) { const [x, z] = P2(k * (b.w / 9), b.d / 2 + 15); bush(x, z, 1.6, [0.2, 0.5, 0.18]); const [fx, fz] = P2(k * (b.w / 9) + b.w / 18, b.d / 2 + 15); props.disc(fx, fz, 1.4, 0.3, 10, FLOWERS[(k + 8) % 4]!); }
+      }
+      // Manga de viento junto a la pista (mástil + cono naranja y blanco)
+      const r0 = layout.runways[0];
+      if (r0) {
+        const wx = (r0.ax + r0.bx) / 2 + 180, wz = r0.az - 70;
+        props.cylinder(wx, 0, wz, 0.18, 8, 6, [0.9, 0.9, 0.9], true);
+        for (let k = 0; k < 4; k++) props.box(wx + 0.8 + k * 1.1, 7.4, wz, 1.1, 1.1 - k * 0.15, 1.1 - k * 0.15, Math.PI / 2, k % 2 ? [1, 1, 1] : [1, 0.45, 0.1]);
+      }
+      if (!props.empty) { const pg = props.build(); ledger.geometry('props', pg); const pm = new Mesh(pg, this.matSolid); pm.castShadow = true; pm.receiveShadow = true; this.scenery.add(pm); }
+    }
     // Valla perimetral
     const fence = new GeoBuilder();
     const seg = (ax: number, az: number, bx: number, bz: number) => { fence.strip(ax, az, bx, bz, 0.08, 2.2, [0.5, 0.5, 0.5]); };

@@ -105,7 +105,7 @@ export class GroundLife {
     }
     // Vehículos de escala alrededor de cada avión (posiciones relativas al avión)
     const L = (p: AircraftPose, lx: number, lz: number, rot: number) => {
-      const s = Math.sin(p.hdg), c = Math.cos(p.hdg);
+      const s = Math.sin(p.hdg), c = Math.cos(p.hdg); lx *= 1.25; lz *= 1.25;
       return at(p.x + lx * c + lz * s, p.z - lx * s + lz * c, p.hdg + rot);
     };
     for (const p of poses) {

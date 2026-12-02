@@ -57,7 +57,10 @@ export class Terrain {
     // Franja de hierba segada del aeródromo (bandas alternas a lo largo de X).
     const inStrip = smoothstep(float(140), float(110), abs(wp.z)).mul(smoothstep(float(1500), float(1350), abs(wp.x)));
     const mow = smoothstep(0.3, 0.7, sin(wp.x.mul(0.105)).mul(0.5).add(0.5));
-    col = mix(col, col.mul(mix(0.92, 1.07, mow)).mul(vec3(0.95, 1.04, 0.92)), inStrip.mul(this.kind === 'desert' ? 0 : 1));
+    col = mix(col, col.mul(mix(0.96, 1.04, mow)), inStrip.mul(this.kind === 'desert' ? 0 : 1));
+    // Manchas de pradera con flores (toque de juguete)
+    const meadow = smoothstep(0.62, 0.7, texture(noise, wp.xz.mul(1 / 160)).a).mul(smoothstep(0.55, 0.75, fine));
+    col = mix(col, vec3(0.9, 0.85, 0.3), meadow.mul(this.kind === 'desert' ? 0 : 0.35));
     const slope = float(1).sub(normalWorld.y);
     // Mosaico agrícola fuera del recinto: parcelas con cultivos, surcos y setos en los lindes.
     if (this.kind !== 'desert') {
